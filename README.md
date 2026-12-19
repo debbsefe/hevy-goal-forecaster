@@ -1,0 +1,105 @@
+# Goal forecaster for Hevy
+
+Set a training goal with a deadline ("50 push-ups by 13 Feb", "100 kg bench by summer").
+The app reads your Hevy history and tells you:
+
+- **where you are now** and how fast you've been improving,
+- **whether you'll make it**: on track, stretch, unlikely or stalled, with a realistic date,
+- **what to hit each week** until the deadline, with a simple progression for each week.
+
+Save a goal and come back after a few workouts: it shows whether you're ahead of, on or behind plan.
+
+Built on the [Hevy API](https://developers.hevy.com) as a starting point for [Hevy Labs](https://www.hevyapp.com/labs/).
+
+## Run it
+
+Needs Node 20.6 or newer (22 recommended; `nvm use` picks it from .nvmrc). Runs TypeScript directly with tsx; `npm run typecheck` checks types.
+
+```bash
+npm install
+npm run dev
+```
+
+It needs Hevy credentials to start: set up OAuth (below) or a personal API key, then open http://localhost:3000.
+With neither configured, the server stops and says what to set.
+
+### Connect real Hevy accounts (OAuth)
+
+1. On [developers.hevy.com](https://developers.hevy.com) → **OAuth apps**, create an app with
+   - scope: `read-workout`
+   - redirect URI: `http://localhost:3000/auth/callback` (and your public URL's `/auth/callback` once hosted)
+2. Copy `.env.example` to `.env` and fill in `HEVY_CLIENT_ID`, `HEVY_CLIENT_SECRET` and `APP_URL`
+   (`APP_URL` must match the redirect URI's base).
+3. Restart `npm run dev`. Visitors see **Connect with Hevy**.
+
+The app works for up to 10 Hevy accounts straight away; Hevy reviews it before it opens to everyone.
+It only reads your workouts (scope `read-workout`); nothing in your Hevy account is changed.
+
+How it's wired: the browser only gets an HttpOnly session cookie. Access and refresh tokens stay on the server,
+access tokens are refreshed a minute before they expire (each refresh token is single-use and comes back rotated),
+and a login Hevy no longer accepts sends the user back to the connect screen. Sessions are in memory,
+so restarting the server signs everyone out.
+
+### Just you: personal API key
+
+Instead of OAuth, set `HEVY_API_KEY` in `.env` to your personal key (developers.hevy.com → API key & webhooks,
+needs Hevy Pro). It's only used when OAuth isn't configured.
+
+### Production build
+
+```bash
+npm run build && npm start
+```
+
+When hosting: set `APP_URL=https://your-domain` (cookies are then marked `Secure`) and `HOST=0.0.0.0`.
+By default the server listens on `127.0.0.1` only, so nothing on your network can reach the dev server.
+
+### Tests
+
+Forecast logic, the OAuth flow against a fake Hevy server (state check, code exchange, refresh-token rotation,
+expired login, logout), and the request checks (host check, cross-site POSTs, error messages):
+
+```bash
+npm test
+```
+
+## How the forecast works
+
+1. **One number per session.** Most reps in a working set, or the best estimated 1-rep max
+   (Epley: `kg × (1 + reps/30)`, sets over 12 reps ignored). Warm-up sets are ignored.
+2. **Trend.** Best value per week; a straight line through the last 8 weeks gives a rate per week.
+   Fewer than 3 weeks of data → a modest typical rate is used instead, labelled low confidence.
+3. **Projection.** Progress slows over time, so gains follow `rate × W / (1 + W/52)` (W in weeks):
+   about ⅔ of the straight-line gain after 6 months, ½ after a year.
+4. **Verdict.** Projection ≥ target → on track; covers ≥ 70% of the gap → stretch; otherwise unlikely.
+   A flat or falling trend → stalled.
+5. **Checkpoints.** Weekly targets from today's level to the target, along the same curve.
+
+## Layout
+
+```
+server/                          layered: routes -> services -> integrations (each calls only the layer below)
+  index.ts                       entry point: reads .env, Vite middleware in dev or dist/ in production, listen()
+  app.ts                         builds the request handler: creates services, runs middleware, picks the route
+  context.ts                     config + the services every route gets
+  http.ts                        Route type and response helpers (send, sendError, redirect)
+  errors.ts                      every API error: code -> HTTP status + message
+  middleware/security.ts         security headers, host check (key mode), cross-site POST check
+  routes/auth.ts                 /auth/login, /auth/callback, /auth/logout
+  routes/api.ts                  /api/status, /api/exercises, /api/history/:id
+  services/sessions.ts           cookie sessions (tokens stay server-side)
+  services/workouts.ts           each user's workouts in memory; after the first fetch only asks Hevy for changes
+  integrations/hevy/auth.ts      Hevy OAuth: login code -> tokens, refresh before they expire
+  integrations/hevy/api.ts       Hevy API calls (personal key or OAuth token), error mapping, response cache
+  integrations/hevy/types.ts     shapes of Hevy's responses and the Hevy config
+
+src/App.tsx            picks the page: connect screen or goal page
+src/pages/             GoalPage: form, saved goals, result
+src/hooks/             useAccount (who's signed in), useForecast (run a goal), useSavedGoals
+src/lib/forecast.ts    forecast logic (pure functions, tested)
+shared/api.ts          types for what the API sends; used by server and client
+src/lib/copy.ts        the words for forecast notes, plans and errors
+src/lib/goals.ts       what counts as "the same goal"
+src/components/        UI pieces: verdict, stats, chart (SVG), checkpoints, saved goals, connect
+test/                  node:test tests: forecast, goals, sessions, OAuth flow against a fake Hevy
+```
