@@ -1,0 +1,21 @@
+# Render Blueprint: one always-on Node web service (sessions live in memory, so exactly one instance).
+# Secrets marked `sync: false` are asked for in the Render dashboard when the Blueprint is created.
+services:
+  - type: web
+    name: hevy-goal-forecaster
+    runtime: node
+    plan: free
+    buildCommand: npm ci --include=dev && npm run build
+    startCommand: npm start
+    healthCheckPath: /api/status
+    envVars:
+      - key: NODE_VERSION
+        value: "22"
+      - key: HOST
+        value: 0.0.0.0
+      - key: APP_URL # e.g. https://hevy-goal-forecaster.onrender.com (no trailing slash)
+        sync: false
+      - key: HEVY_CLIENT_ID
+        sync: false
+      - key: HEVY_CLIENT_SECRET
+        sync: false

@@ -63,6 +63,16 @@ expired login, logout), and the request checks (host check, cross-site POSTs, er
 npm test
 ```
 
+## Deploy
+
+Runs as one always-on Node server (logins are kept in memory, so serverless hosts won't work). `render.yaml` sets it up on Render:
+
+1. In Render, **New → Blueprint** and pick this repo.
+2. Fill in `APP_URL` (e.g. `https://hevy-goal-forecaster.onrender.com`), `HEVY_CLIENT_ID` and `HEVY_CLIENT_SECRET`.
+3. In the Hevy developer portal, add `<APP_URL>/auth/callback` as a redirect URI.
+
+On the free plan the server sleeps after ~15 idle minutes: the next visit takes ~1 minute and everyone has to connect again.
+
 ## How the forecast works
 
 1. **One number per session.** Most reps in a working set, or the best estimated 1-rep max
