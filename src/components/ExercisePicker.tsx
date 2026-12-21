@@ -1,4 +1,4 @@
-import { useId, useMemo, useRef, useState } from 'react';
+import { useEffect, useId, useMemo, useRef, useState } from 'react';
 import type { ExerciseSummary } from '../../shared/api.ts';
 import { searchExercises } from '../lib/exerciseSearch.ts';
 
@@ -27,10 +27,25 @@ export default function ExercisePicker({ exercises, value, onPick }: {
   const shown = [...recent, ...rest];
   const hidden = groups.recent.length + groups.rest.length - shown.length;
 
-  function pick(e: ExerciseSummary) {
-    onPick(e);
+  // Keep the highlighted option visible while moving with the arrow keys.
+  useEffect(() => {
+    if (open) document.getElementById(`${id}-${active}`)?.scrollIntoView({ block: 'nearest' });
+  }, [active, open, id]);
+
+  // Once an exercise is chosen (here or by opening a saved goal), drop the "pick an exercise" message.
+  useEffect(() => {
+    if (value) input.current?.setCustomValidity('');
+  }, [value]);
+
+  /** Close and drop unfinished search text, so the box shows the exercise that's actually chosen. */
+  function dismiss() {
     setQuery('');
     setOpen(false);
+  }
+
+  function pick(e: ExerciseSummary) {
+    onPick(e);
+    dismiss();
     input.current?.blur();
   }
 
@@ -38,7 +53,7 @@ export default function ExercisePicker({ exercises, value, onPick }: {
     if (ev.key === 'ArrowDown') { ev.preventDefault(); setOpen(true); setActive((a) => Math.min(a + 1, shown.length - 1)); }
     else if (ev.key === 'ArrowUp') { ev.preventDefault(); setActive((a) => Math.max(a - 1, 0)); }
     else if (ev.key === 'Enter' && open && shown[active]) { ev.preventDefault(); pick(shown[active]); }
-    else if (ev.key === 'Escape') setOpen(false);
+    else if (ev.key === 'Escape') dismiss();
   }
 
   const option = (e: ExerciseSummary, i: number) => (
@@ -73,11 +88,18 @@ export default function ExercisePicker({ exercises, value, onPick }: {
         value={query}
         onChange={(ev) => { setQuery(ev.target.value); setActive(0); setOpen(true); }}
         onFocus={() => setOpen(true)}
-        onBlur={() => setOpen(false)}
+        onBlur={dismiss}
         onKeyDown={onKeyDown}
       />
       {/* Keeps the form's "required" check: the visible box holds the search text, not the choice. */}
-      <input className="picker-value" tabIndex={-1} aria-hidden="true" required value={value} onChange={() => {}} />
+      <input className="picker-value" tabIndex={-1} aria-hidden="true" required value={value} onChange={() => {}}
+        onInvalid={(ev) => {
+          // Show "pick an exercise" on the visible box, not on this hidden one.
+          ev.preventDefault();
+          input.current?.setCustomValidity('Pick an exercise from the list.');
+          input.current?.reportValidity();
+          input.current?.focus();
+        }} />
       {open && exercises && (
         <ul className="picker-list" id={`${id}-list`} role="listbox">
           {recent.length > 0 && <li className="picker-group" role="presentation">Recently done</li>}

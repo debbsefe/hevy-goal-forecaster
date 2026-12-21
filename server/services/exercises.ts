@@ -32,8 +32,10 @@ export function createExerciseLibrary(
     const all: HevyExerciseTemplate[] = [];
     for (let page = 1; page <= MAX_PAGES; page++) {
       const data = await hevy.get<TemplatesPage>(`/v1/exercise_templates?page=${page}&pageSize=100`, session, { cache: false });
-      all.push(...(data?.exercise_templates ?? []));
-      if (!data || page >= (data.page_count || 0)) break;
+      // A missing page would leave a partial library cached for hours: fail instead, and retry next time.
+      if (!data) throw new AppError('provider_error', { detail: `exercise templates page ${page} not found` });
+      all.push(...(data.exercise_templates ?? []));
+      if (page >= (data.page_count || 0)) break;
     }
     return all;
   }
@@ -57,13 +59,16 @@ export function createExerciseLibrary(
     return running;
   }
 
-  /** The library, or none if Hevy won't let this login read it: the picker then lists only what's been done. */
+  /**
+   * The library, or none if Hevy won't let this login read it or a page is missing: the picker then
+   * lists only what's been done. Nothing is cached, so the next request tries again.
+   */
   async function templatesOrNone(session: Session | null) {
     try {
       return await templates(session);
     } catch (e) {
-      if (!(e instanceof AppError && e.code === 'not_permitted')) throw e;
-      console.warn(`[not_permitted] ${e.detail}: listing exercises from history only`);
+      if (!(e instanceof AppError && (e.code === 'not_permitted' || e.code === 'provider_error'))) throw e;
+      console.warn(`[${e.code}] ${e.detail}: listing exercises from history only`);
       return [];
     }
   }
@@ -118,9 +123,10 @@ export function mergeExercises(templates: HevyExerciseTemplate[], workouts: Hevy
     });
   }
 
-  return list.sort((a, b) =>
-    a.lastDone && b.lastDone ? b.lastDone.localeCompare(a.lastDone)
-    : a.lastDone ? -1
-    : b.lastDone ? 1
-    : a.title.localeCompare(b.title));
+  return list.sort((a, b) => {
+    if (a.lastDone && b.lastDone) return b.lastDone.localeCompare(a.lastDone) || a.title.localeCompare(b.title);
+    if (a.lastDone) return -1;
+    if (b.lastDone) return 1;
+    return a.title.localeCompare(b.title);
+  });
 }

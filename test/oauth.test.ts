@@ -12,7 +12,7 @@ const base = (srv: Server) => `http://127.0.0.1:${(srv.address() as { port: numb
 // ----- fake Hevy -----
 const hevy = {
   tokenCalls: [] as Record<string, string>[], apiAuth: [] as (string | undefined)[], calls: [] as string[],
-  events: [] as unknown[], templatesForbidden: false, refreshFails: false, refreshDown: false, expiresIn: 3600, n: 0, users: 0,
+  events: [] as unknown[], templatesForbidden: false, templatesMissingPage: false, refreshFails: false, refreshDown: false, expiresIn: 3600, n: 0, users: 0,
 };
 let hevySrv: Server, appSrv: Server, APP: string;
 
@@ -49,6 +49,7 @@ await (async () => {
       hevy.calls.push(`${req.headers.authorization} ${url}`);
       if (req.headers.authorization === 'Bearer na3') { res.writeHead(200); return res.end('not json'); }
       if (url.startsWith('/v1/exercise_templates') && hevy.templatesForbidden) return json(403, { error: 'forbidden' });
+      if (url.startsWith('/v1/exercise_templates') && hevy.templatesMissingPage && url.includes('page=2')) return json(404, {});
       if (url.startsWith('/v1/exercise_templates')) {
         const page = Number(new URL(url, 'http://x').searchParams.get('page'));
         const all = [
@@ -320,4 +321,15 @@ test('a 403 on the exercise library keeps the user signed in and falls back to t
   assert.equal(r.status, 200);
   assert.deepEqual((await r.json()).map((e: { title: string }) => e.title), ['Push Up']);
   assert.equal((await (await c('/api/status')).json()).mode, 'oauth');
+});
+
+test('a missing library page is not cached: the list falls back to history and retries next time', async () => {
+  const c = client();
+  await signIn(c);
+  hevy.templatesMissingPage = true;
+  const partial = await (await c('/api/exercises')).json();
+  hevy.templatesMissingPage = false;
+  assert.deepEqual(partial.map((e: { title: string }) => e.title), ['Push Up'], 'history only, not a half library');
+  const full = await (await c('/api/exercises')).json();
+  assert.deepEqual(full.map((e: { title: string }) => e.title), ['Push Up', 'Bench Press (Barbell)']);
 });

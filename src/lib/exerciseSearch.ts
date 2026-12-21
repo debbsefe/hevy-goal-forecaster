@@ -5,7 +5,8 @@ export interface ExerciseGroups {
   rest: ExerciseSummary[];
 }
 
-const words = (s: string) => s.toLowerCase().split(/[^a-z0-9]+/).filter(Boolean);
+// Letters and digits in any script, so custom exercises named in any language can be found.
+const words = (s: string) => s.toLowerCase().split(/[^\p{L}\p{N}]+/u).filter(Boolean);
 
 /**
  * Filters by query (every word must start a word of the title, muscle or equipment, so "bench db"

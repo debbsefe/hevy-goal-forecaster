@@ -53,3 +53,17 @@ test('search matches word starts across title, muscle and equipment, and keeps t
   assert.deepEqual(g.recent.map((e) => e.id), ['BP']);
   assert.deepEqual(g.rest.map((e) => e.id), ['DB']);
 });
+
+test('exercises done in the same workout are listed A–Z', () => {
+  const same: HevyWorkout[] = [{ id: 'w', start_time: '2026-12-10T10:00:00Z', exercises: [
+    { exercise_template_id: 'PU', title: 'Push Up', sets: [{ reps: 10, weight_kg: null }] },
+    { exercise_template_id: 'BP', title: 'Bench Press (Barbell)', sets: [{ reps: 5, weight_kg: 80 }] },
+  ] }];
+  assert.deepEqual(mergeExercises(library, same).slice(0, 2).map((e) => e.id), ['BP', 'PU']);
+});
+
+test('search finds names in any script', () => {
+  const list = mergeExercises([...library, tpl('JP', 'スクワット 2', 'reps_only', { is_custom: true })], []);
+  const g = searchExercises(list, 'スクワット');
+  assert.deepEqual([...g.recent, ...g.rest].map((e) => e.id), ['JP']);
+});

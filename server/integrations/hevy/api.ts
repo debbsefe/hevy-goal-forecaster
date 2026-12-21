@@ -38,6 +38,9 @@ export function createHevyApi({ apiBase, apiKey, maxCacheEntries = 2000 }: HevyA
 
     const withTokens = session?.tokens ? (session as Session & { tokens: Tokens }) : null;
     const call = async (force: boolean) => {
+      // A session stands for one Hevy user. If its login is gone (e.g. dropped by a parallel request),
+      // stop: never fall back to the personal key, which belongs to someone else.
+      if (session && !session.tokens) throw new AppError('login_expired', { detail: `login gone before ${path.split('?')[0]}` });
       const headers: Record<string, string> = withTokens
         ? { authorization: `Bearer ${await auth.accessToken(withTokens, { force })}` }
         : { 'api-key': apiKey };
