@@ -1,0 +1,43 @@
+# CLAUDE.md
+
+Goal forecaster for Hevy: set a training goal with a deadline; the user's Hevy history says whether it's realistic, with weekly checkpoints. React + Vite client, Node server, TypeScript throughout. Built for Hevy Labs.
+
+## Commands
+
+Node 22 (`nvm use`, from `.nvmrc`). Node 20.0 can't run tsx.
+
+```bash
+npm run dev        # server + Vite middleware on http://localhost:3000
+npm test           # node:test, against a fake Hevy (no network)
+npm run typecheck  # tsc, no emit
+npm run build      # vite build -> dist/
+```
+
+Before calling work done: typecheck clean, tests pass, build works. Say plainly what wasn't checked (e.g. not tried with a real Hevy account).
+
+## Workflow
+
+- One branch per GitHub issue, named after it (`5-full-exercise-list`). Never commit on `main`.
+- Make the changes on the branch and stop: no commit, push or PR until the user has reviewed them and says so.
+- PR body says `Closes #<n>` so merging closes the issue.
+- Commit and PR attribution lines as the session instructs.
+
+## Architecture
+
+- **Server layers:** `routes/` → `services/` → `integrations/hevy/`. Each layer calls only the one below. `app.ts` wires them; `context.ts` is what routes get.
+- **Shared types** in `shared/api.ts` for everything the API sends; client and server both import them.
+- **Errors:** every API error is a code in `server/errors.ts` (status, message, reauth). Throw `AppError(code)`; details go to the log only.
+- **No database.** Sessions, workouts and the exercise library live in memory, so: one server instance, and a restart logs everyone out (accepted). Saved goals live in the browser.
+- **Few Hevy calls.** Hevy allows 1,000 requests per 5 minutes per IP. Workouts sync once, then only changes (`/v1/workouts/events`); the exercise library is cached for hours. Don't add per-request Hevy calls.
+- **Forecast is plain code** (`src/lib/forecast.ts`): pure functions that return numbers and codes. No AI calls at runtime; AI may only help generate reviewed, committed data (e.g. the exercise relatedness table).
+- **Wording** lives in `src/lib/copy.ts` (forecast notes, plans, errors); the provider name in `shared/provider.ts`.
+- **Secrets** stay in `.env` (git-ignored) or the host's dashboard. Never print or commit them.
+
+## Deploy
+
+Render free plan via `render.yaml` (one always-on Node service). Serverless hosts don't work because state is in memory.
+
+## Style
+
+- README stays conventional (setup, layout, deploy). No security write-ups in it.
+- Replies to the user: key point first, short, a few bullets at most.
