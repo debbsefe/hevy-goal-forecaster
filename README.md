@@ -99,6 +99,7 @@ server/                          layered: routes -> services -> integrations (ea
   routes/api.ts                  /api/status, /api/exercises, /api/history/:id
   services/sessions.ts           cookie sessions (tokens stay server-side)
   services/workouts.ts           each user's workouts in memory; after the first fetch only asks Hevy for changes
+  services/exercises.ts          every exercise you can pick: Hevy's library + custom ones, merged with your history
   integrations/hevy/auth.ts      Hevy OAuth: login code -> tokens, refresh before they expire
   integrations/hevy/api.ts       Hevy API calls (personal key or OAuth token), error mapping, response cache
   integrations/hevy/types.ts     shapes of Hevy's responses and the Hevy config
@@ -110,6 +111,6 @@ src/lib/forecast.ts    forecast logic (pure functions, tested)
 shared/api.ts          types for what the API sends; used by server and client
 src/lib/copy.ts        the words for forecast notes, plans and errors
 src/lib/goals.ts       what counts as "the same goal"
-src/components/        UI pieces: verdict, stats, chart (SVG), checkpoints, saved goals, connect
+src/components/        UI pieces: exercise picker, verdict, stats, chart (SVG), checkpoints, saved goals, connect
 test/                  node:test tests: forecast, goals, sessions, OAuth flow against a fake Hevy
 ```

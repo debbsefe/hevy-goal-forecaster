@@ -1,5 +1,6 @@
 import type { ExerciseSummary } from '../../shared/api.ts';
 import { localDate, type Metric } from '../lib/forecast.ts';
+import ExercisePicker from './ExercisePicker.tsx';
 import type { Draft } from '../lib/goals.ts';
 
 export default function GoalForm({ exercises, value, onChange, onSubmit, loading }: {
@@ -12,21 +13,14 @@ export default function GoalForm({ exercises, value, onChange, onSubmit, loading
   const set = (patch: Partial<Draft>) => onChange({ ...value, ...patch });
   const today = localDate();
 
-  function pickExercise(id: string) {
-    const ex = exercises?.find((e) => e.id === id);
-    set({ exerciseId: id, ...(ex && { metric: ex.hasWeight ? 'e1rm' : 'reps' }) });
-  }
 
   return (
     <form onSubmit={(e) => { e.preventDefault(); onSubmit(); }}>
-      <label>Exercise
-        <select required value={value.exerciseId} onChange={(e) => pickExercise(e.target.value)} disabled={!exercises}>
-          {!exercises && <option value="">Loading your exercises…</option>}
-          {exercises?.length === 0 && <option value="">No exercises found in your recent workouts</option>}
-          {exercises && exercises.length > 0 && <option value="">Pick an exercise</option>}
-          {exercises?.map((e) => <option key={e.id} value={e.id}>{e.title} · {e.sessions} sessions</option>)}
-        </select>
-      </label>
+      <div className="field">
+        <span className="field-label">Exercise</span>
+        <ExercisePicker exercises={exercises} value={value.exerciseId}
+          onPick={(e) => set({ exerciseId: e.id, metric: e.metric })} />
+      </div>
       <label>Measure
         <select value={value.metric} onChange={(e) => set({ metric: e.target.value as Metric })}>
           <option value="reps">Most reps in one set</option>

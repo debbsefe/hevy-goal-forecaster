@@ -26,6 +26,18 @@ export interface HevyWorkout {
   start_time: string;
   exercises?: { exercise_template_id?: string; title: string; sets?: HevySet[] }[];
 }
+/** An exercise in Hevy's library, or one of the user's custom exercises (GET /v1/exercise_templates). */
+export interface HevyExerciseTemplate {
+  id: string;
+  title: string;
+  /** weight_reps | reps_only | bodyweight_reps | bodyweight_assisted_reps | duration | weight_duration | distance_duration | short_distance_weight */
+  type: string;
+  primary_muscle_group: string;
+  secondary_muscle_groups?: string[];
+  equipment?: string;
+  is_custom?: boolean;
+}
+export interface TemplatesPage { page: number; page_count: number; exercise_templates: HevyExerciseTemplate[] }
 export interface WorkoutsPage { page: number; page_count: number; workouts: HevyWorkout[] }
 export type WorkoutEvent = { type: 'updated'; workout: HevyWorkout } | { type: 'deleted'; id: string };
 export interface EventsPage { page: number; page_count: number; events: WorkoutEvent[] }

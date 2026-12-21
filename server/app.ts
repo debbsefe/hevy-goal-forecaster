@@ -10,6 +10,7 @@ import { authRoutes } from './routes/auth.ts';
 import { apiRoutes } from './routes/api.ts';
 import { createSessions } from './services/sessions.ts';
 import { createWorkoutStore } from './services/workouts.ts';
+import { createExerciseLibrary } from './services/exercises.ts';
 import { createHevyAuth } from './integrations/hevy/auth.ts';
 import { createHevyApi } from './integrations/hevy/api.ts';
 
@@ -23,13 +24,15 @@ export function createApp(cfg: AppConfig, { serveStatic }: { serveStatic: ServeS
   // Services, from the bottom up: Hevy integration -> services -> routes.
   const hevyAuth = createHevyAuth(cfg);
   const hevy = createHevyApi(cfg, hevyAuth);
+  const workouts = createWorkoutStore(hevy, { freshMs: cfg.syncFreshMs });
   const ctx: AppContext = {
     cfg,
     oauthEnabled,
     sessions: createSessions({ secure: cfg.appUrl.startsWith('https://'), maxSessions: cfg.maxSessions }),
     hevyAuth,
     hevy,
-    workouts: createWorkoutStore(hevy, { freshMs: cfg.syncFreshMs }),
+    workouts,
+    exercises: createExerciseLibrary(hevy, workouts),
   };
 
   const security = createSecurity({ keyMode: !oauthEnabled && Boolean(cfg.apiKey), appHost: new URL(cfg.appUrl).host });

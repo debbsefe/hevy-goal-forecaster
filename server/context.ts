@@ -4,6 +4,7 @@ import type { HevyAuth } from './integrations/hevy/auth.ts';
 import type { HevyApi } from './integrations/hevy/api.ts';
 import type { createSessions } from './services/sessions.ts';
 import type { createWorkoutStore } from './services/workouts.ts';
+import type { createExerciseLibrary } from './services/exercises.ts';
 
 export interface AppConfig extends HevyConfig {
   appUrl: string;
@@ -20,4 +21,5 @@ export interface AppContext {
   hevyAuth: HevyAuth;
   hevy: HevyApi;
   workouts: ReturnType<typeof createWorkoutStore>;
+  exercises: ReturnType<typeof createExerciseLibrary>;
 }

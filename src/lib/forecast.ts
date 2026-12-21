@@ -9,9 +9,9 @@
 //
 // Returns numbers and codes only. The words are in copy.ts, so they can change (or be translated)
 // without touching the maths.
-import type { HistorySet } from '../../shared/api.ts';
 
-export type Metric = 'reps' | 'e1rm';
+import type { HistorySet, Metric } from '../../shared/api.ts';
+export type { Metric };
 export type Confidence = 'good' | 'fair' | 'low';
 export type Verdict = 'on-track' | 'stretch' | 'unlikely' | 'stalled' | 'achieved' | 'missed';
 
@@ -39,7 +39,7 @@ export interface Tracking { expected: number; status: 'ahead' | 'on-path' | 'beh
 export interface Point { t: number; value: number }
 export interface WeekPoint { x: number; value: number }
 
-export type ForecastError = 'no-weighted-sets' | 'no-sets';
+export type ForecastError = 'no-history' | 'no-weighted-sets' | 'no-sets';
 
 export interface Forecast {
   metric: Metric;
@@ -137,6 +137,7 @@ function typicalRate(metric: Metric, current: number) {
 export function forecast(sets: HistorySet[], goal: GoalInput, now = Date.now()): Forecast | { error: ForecastError } {
   const { metric, target } = goal;
   const round = METRICS[metric].round;
+  if (!sets.length) return { error: 'no-history' };
   const sessions = sessionValues(sets, metric);
   if (!sessions.length) {
     const hasWorkingSets = sets.some((s) => s.set_type !== 'warmup' && s.reps);

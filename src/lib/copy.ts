@@ -3,6 +3,7 @@ import type { ForecastError, Note, Plan } from './forecast.ts';
 import { PROVIDER } from '../../shared/provider.ts';
 
 export const FORECAST_ERRORS: Record<ForecastError, string> = {
+  'no-history': `No history yet: log a set of this exercise in ${PROVIDER} to get a forecast.`,
   'no-weighted-sets':
     'No sets with weight (and 12 reps or fewer) logged for this exercise, so there is no 1-rep max to estimate. Try "Most reps in one set" instead.',
   'no-sets': `No working sets logged for this exercise yet. Log a max-effort set in ${PROVIDER} first.`,
