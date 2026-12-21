@@ -88,7 +88,7 @@ On the free plan the server sleeps after ~15 idle minutes: the next visit takes 
 ## Layout
 
 ```
-server/                          layered: routes -> services -> integrations (each calls only the layer below)
+server/                          layered: routes -> services -> integrations; services depend on the WorkoutProvider interface only
   index.ts                       entry point: reads .env, Vite middleware in dev or dist/ in production, listen()
   app.ts                         builds the request handler: creates services, runs middleware, picks the route
   context.ts                     config + the services every route gets
@@ -97,17 +97,22 @@ server/                          layered: routes -> services -> integrations (ea
   middleware/security.ts         security headers, host check (key mode), cross-site POST check
   routes/auth.ts                 /auth/login, /auth/callback, /auth/logout
   routes/api.ts                  /api/status, /api/exercises, /api/history/:id
+  services/provider.ts           WorkoutProvider + LoginProvider: what services need from a workout app, in our own types
+  services/account.ts            who the data belongs to (signed in, personal key, signed out)
+  services/login.ts              OAuth sign-in steps: single-use state, code -> tokens, fresh session; sign-out
   services/sessions.ts           cookie sessions (tokens stay server-side)
-  services/workouts.ts           each user's workouts in memory; after the first fetch only asks Hevy for changes
-  services/exercises.ts          every exercise you can pick: Hevy's library + custom ones, merged with your history
-  integrations/hevy/auth.ts      Hevy OAuth: login code -> tokens, refresh before they expire
+  services/userCache.ts          one value per user in memory: freshness, size cap, one load at a time
+  services/workouts.ts           each user's workouts in memory; after the first fetch only asks for changes
+  services/exercises.ts          every exercise you can pick: the library + custom ones, merged with your history
+  integrations/hevy/auth.ts      Hevy OAuth (LoginProvider): consent URL, code -> tokens, refresh before they expire
   integrations/hevy/api.ts       Hevy API calls (personal key or OAuth token), error mapping, response cache
+  integrations/hevy/provider.ts  WorkoutProvider for Hevy: endpoints, paging, Hevy shapes -> our types
   integrations/hevy/types.ts     shapes of Hevy's responses and the Hevy config
 
 src/App.tsx            picks the page: connect screen or goal page
 src/pages/             GoalPage: form, saved goals, result
 src/hooks/             useAccount (who's signed in), useForecast (run a goal), useSavedGoals
-src/lib/forecast.ts    forecast logic (pure functions, tested)
+src/lib/forecast/      forecast logic, pure and tested: forecast, history, trend, plan, metrics (per-measure rules), dates
 shared/api.ts          types for what the API sends; used by server and client
 src/lib/copy.ts        the words for forecast notes, plans and errors
 src/lib/goals.ts       what counts as "the same goal"

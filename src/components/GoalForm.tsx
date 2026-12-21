@@ -1,5 +1,5 @@
 import type { ExerciseSummary } from '../../shared/api.ts';
-import { localDate, type Metric } from '../lib/forecast.ts';
+import { localDate, type Metric } from '../lib/forecast/index.ts';
 import ExercisePicker from './ExercisePicker.tsx';
 import type { Draft } from '../lib/goals.ts';
 

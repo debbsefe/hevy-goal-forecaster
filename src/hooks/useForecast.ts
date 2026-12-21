@@ -1,6 +1,6 @@
 import { useRef, useState } from 'react';
 import type { ExerciseSummary } from '../../shared/api.ts';
-import { forecast, type Forecast } from '../lib/forecast.ts';
+import { forecast, type Forecast } from '../lib/forecast/index.ts';
 import { getHistory, ApiError } from '../lib/api.ts';
 import { findSaved, sameGoal, toSaved, type Goal, type SavedGoal } from '../lib/goals.ts';
 import { FORECAST_ERRORS } from '../lib/copy.ts';

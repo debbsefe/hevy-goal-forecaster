@@ -9,7 +9,7 @@ const REFRESH_MARGIN_MS = 60 * 1000;
 
 type GrantedTokens = TokenResponse & { access_token: string };
 
-export type HevyAuth = ReturnType<typeof createHevyAuth>;
+export type HevyAuth = ReturnType<typeof createHevyAuth>; // also satisfies LoginProvider (services/provider.ts)
 
 export function createHevyAuth({ authBase, clientId, clientSecret }: HevyAuthConfig) {
   async function tokenRequest(params: Record<string, string>): Promise<GrantedTokens> {
@@ -37,6 +37,12 @@ export function createHevyAuth({ authBase, clientId, clientSecret }: HevyAuthCon
     profilePic: b.profile_pic !== undefined ? b.profile_pic : prev?.profilePic ?? null,
   });
 
+  /** Hevy's consent screen for this app. */
+  function loginUrl(state: string, redirectUri: string) {
+    const q = new URLSearchParams({ client_id: clientId, redirect_uri: redirectUri, state });
+    return `${authBase}/oauth/authorize?${q}`;
+  }
+
   /** The one-time code from the login callback -> tokens. */
   async function exchangeCode(code: string) {
     return toTokens(await tokenRequest({ grant_type: 'authorization_code', code }));
@@ -54,5 +60,5 @@ export function createHevyAuth({ authBase, clientId, clientSecret }: HevyAuthCon
     return session.tokens.accessToken;
   }
 
-  return { exchangeCode, accessToken };
+  return { loginUrl, exchangeCode, accessToken };
 }

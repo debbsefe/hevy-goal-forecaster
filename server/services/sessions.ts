@@ -33,6 +33,10 @@ export const TTL = {
 };
 const SWEEP_MS = 5 * 60 * 1000;
 
+/** Whose data this is: the key owner, a signed-in user, or (if the app omitted user_id) just this session. */
+export const ownerKey = (session: Session | null) =>
+  !session?.tokens ? 'key' : session.tokens.userId ? `u:${session.tokens.userId}` : `s:${session.id}`;
+
 export const randomId = () => randomBytes(24).toString('base64url');
 
 // Only our own cookie matters, and its value is base64url, so nothing is decoded: a malformed
@@ -44,6 +48,8 @@ function readCookie(header = '', name: string): string | undefined {
   }
   return undefined;
 }
+
+export type Sessions = ReturnType<typeof createSessions>;
 
 export function createSessions({ secure = false, maxSessions = 10_000 }: { secure?: boolean; maxSessions?: number } = {}) {
   const store = new Map<string, Session>(); // insertion order = age, oldest first

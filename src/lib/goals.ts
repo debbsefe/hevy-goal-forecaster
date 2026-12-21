@@ -4,7 +4,7 @@
 //   exercise and measure replaces the old one.
 // - sameGoal: the exact goal (key + target + deadline). Only an exact match counts as
 //   "saved", and only then do we know when tracking started and from what level.
-import type { Metric } from './forecast.ts';
+import type { Metric } from './forecast/index.ts';
 
 export interface Goal {
   exerciseId: string;

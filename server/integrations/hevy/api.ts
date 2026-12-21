@@ -1,15 +1,12 @@
 // Reading from the Hevy API: as a signed-in user (OAuth access token from auth.ts) or with the
 // personal API key. Turns Hevy's statuses into our errors and caches responses per user.
 import { AppError } from '../../errors.ts';
-import type { Session, Tokens } from '../../services/sessions.ts';
+import { ownerKey, type Session, type Tokens } from '../../services/sessions.ts';
 import type { HevyAuth } from './auth.ts';
 import type { HevyApiConfig } from './types.ts';
 
 const CACHE_MS = 5 * 60 * 1000;
 
-/** Whose data this is: the key owner, a Hevy user, or (if Hevy omitted user_id) just this session. */
-export const ownerKey = (session: Session | null) =>
-  !session?.tokens ? 'key' : session.tokens.userId ? `u:${session.tokens.userId}` : `s:${session.id}`;
 
 export type HevyApi = ReturnType<typeof createHevyApi>;
 

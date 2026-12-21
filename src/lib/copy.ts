@@ -1,5 +1,5 @@
 // The words for what forecast.ts returns as data. Change wording here, not in the maths.
-import type { ForecastError, Note, Plan } from './forecast.ts';
+import type { ForecastError, Note, Plan } from './forecast/index.ts';
 import { PROVIDER } from '../../shared/provider.ts';
 
 export const FORECAST_ERRORS: Record<ForecastError, string> = {

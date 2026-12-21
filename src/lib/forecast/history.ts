@@ -1,0 +1,31 @@
+// Raw sets -> one best value per session -> one best value per week.
+import type { HistorySet } from '../../../shared/api.ts';
+import { WEEK } from './dates.ts';
+import { METRICS } from './metrics.ts';
+import type { Metric, Point, WeekPoint } from './types.ts';
+
+/** One value per session (the best working set), oldest first. Warm-ups don't count. */
+export function sessionValues(sets: HistorySet[], metric: Metric): Point[] {
+  const byDay = new Map<string, number>();
+  for (const s of sets) {
+    if (s.set_type === 'warmup' || !s.reps) continue;
+    const v = METRICS[metric].valueOf({ reps: s.reps, weight_kg: s.weight_kg });
+    if (v == null) continue;
+    const day = s.date.slice(0, 10);
+    byDay.set(day, Math.max(byDay.get(day) ?? -Infinity, v));
+  }
+  return [...byDay.entries()]
+    .map(([day, value]) => ({ t: Date.parse(day + 'T12:00:00Z'), value }))
+    .sort((a, b) => a.t - b.t);
+}
+
+/** Best value per calendar week counted back from `now`. x = weeks relative to now (negative = past). */
+export function weeklyBests(sessions: Point[], now: number): WeekPoint[] {
+  const weeks = new Map<number, number>();
+  for (const s of sessions) {
+    const k = Math.floor((now - s.t) / WEEK);
+    if (k < 0) continue;
+    weeks.set(k, Math.max(weeks.get(k) ?? -Infinity, s.value));
+  }
+  return [...weeks.entries()].map(([k, value]) => ({ x: -k, value })).sort((a, b) => a.x - b.x);
+}
