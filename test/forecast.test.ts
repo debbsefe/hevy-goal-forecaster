@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { forecast, sessionValues, type Forecast, type GoalInput, e1rm, gainCurve, localDate, deadlineEnd, WEEK } from '../src/lib/forecast.ts';
+import { forecast, sessionValues, type Forecast, type GoalInput, e1rm, gainCurve, localDate, deadlineEnd, WEEK } from '../src/lib/forecast/index.ts';
 
 const NOW = Date.parse('2026-12-19T12:00:00Z');
 const day = (weeksAgo: number) => new Date(NOW - weeksAgo * WEEK).toISOString();

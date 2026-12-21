@@ -1,7 +1,7 @@
 import type { ReactNode } from 'react';
 import { fmt, niceDate } from '../lib/format.ts';
 import type { Checked } from '../hooks/useForecast.ts';
-import type { Confidence, Tracking, Verdict as VerdictCode } from '../lib/forecast.ts';
+import type { Confidence, Tracking, Verdict as VerdictCode } from '../lib/forecast/index.ts';
 
 const CONFIDENCE: Record<Confidence, string> = {
   good: 'Based on your last 8 weeks',

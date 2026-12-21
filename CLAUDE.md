@@ -24,12 +24,13 @@ Before calling work done: typecheck clean, tests pass, build works. Say plainly 
 
 ## Architecture
 
-- **Server layers:** `routes/` → `services/` → `integrations/hevy/`. Each layer calls only the one below. `app.ts` wires them; `context.ts` is what routes get.
+- **Server layers:** `routes/` → `services/` → `integrations/hevy/`. Each layer calls only the one below. Routes only read the request and send the answer. Services depend on the `WorkoutProvider` interface (`services/provider.ts`, our own types), never on Hevy URLs or response shapes; `integrations/hevy/provider.ts` implements it. `app.ts` wires them; `context.ts` is what routes get.
+- **Per-user caching** goes through `services/userCache.ts`; don't write another cache.
 - **Shared types** in `shared/api.ts` for everything the API sends; client and server both import them.
 - **Errors:** every API error is a code in `server/errors.ts` (status, message, reauth). Throw `AppError(code)`; details go to the log only.
 - **No database.** Sessions, workouts and the exercise library live in memory, so: one server instance, and a restart logs everyone out (accepted). Saved goals live in the browser.
 - **Few Hevy calls.** Hevy allows 1,000 requests per 5 minutes per IP. Workouts sync once, then only changes (`/v1/workouts/events`); the exercise library is cached for hours. Don't add per-request Hevy calls.
-- **Forecast is plain code** (`src/lib/forecast.ts`): pure functions that return numbers and codes. No AI calls at runtime; AI may only help generate reviewed, committed data (e.g. the exercise relatedness table).
+- **Forecast is plain code** (`src/lib/forecast/`): pure functions that return numbers and codes. Anything that differs per measure goes in `metrics.ts`, not in `if (metric === …)` checks. No AI calls at runtime; AI may only help generate reviewed, committed data (e.g. the exercise relatedness table).
 - **Wording** lives in `src/lib/copy.ts` (forecast notes, plans, errors); the provider name in `shared/provider.ts`.
 - **Secrets** stay in `.env` (git-ignored) or the host's dashboard. Never print or commit them.
 

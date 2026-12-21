@@ -13,6 +13,9 @@ import { createWorkoutStore } from './services/workouts.ts';
 import { createExerciseLibrary } from './services/exercises.ts';
 import { createHevyAuth } from './integrations/hevy/auth.ts';
 import { createHevyApi } from './integrations/hevy/api.ts';
+import { createHevyProvider } from './integrations/hevy/provider.ts';
+import { createAccount } from './services/account.ts';
+import { createLogin } from './services/login.ts';
 
 export type { AppConfig } from './context.ts';
 export type ServeStatic = (url: URL, req: IncomingMessage, res: ServerResponse) => unknown;
@@ -23,16 +26,17 @@ export function createApp(cfg: AppConfig, { serveStatic }: { serveStatic: ServeS
 
   // Services, from the bottom up: Hevy integration -> services -> routes.
   const hevyAuth = createHevyAuth(cfg);
-  const hevy = createHevyApi(cfg, hevyAuth);
-  const workouts = createWorkoutStore(hevy, { freshMs: cfg.syncFreshMs });
+  const provider = createHevyProvider(createHevyApi(cfg, hevyAuth));
+  const sessions = createSessions({ secure: cfg.appUrl.startsWith('https://'), maxSessions: cfg.maxSessions });
+  const workouts = createWorkoutStore(provider, { freshMs: cfg.syncFreshMs });
   const ctx: AppContext = {
     cfg,
     oauthEnabled,
-    sessions: createSessions({ secure: cfg.appUrl.startsWith('https://'), maxSessions: cfg.maxSessions }),
-    hevyAuth,
-    hevy,
+    sessions,
+    login: createLogin({ provider: hevyAuth, sessions, redirectUri: `${cfg.appUrl}/auth/callback` }),
+    account: createAccount(provider, { oauthEnabled }),
     workouts,
-    exercises: createExerciseLibrary(hevy, workouts),
+    exercises: createExerciseLibrary(provider, workouts),
   };
 
   const security = createSecurity({ keyMode: !oauthEnabled && Boolean(cfg.apiKey), appHost: new URL(cfg.appUrl).host });

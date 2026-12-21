@@ -1,6 +1,6 @@
-import type { Forecast } from '../lib/forecast.ts';
+import type { Forecast } from '../lib/forecast/index.ts';
 import type { Goal } from '../lib/goals.ts';
-import { METRICS } from '../lib/forecast.ts';
+import { METRICS } from '../lib/forecast/index.ts';
 import { fmt, signed } from '../lib/format.ts';
 
 function Stat({ label, value, sub }: { label: string; value: string; sub: string }) {

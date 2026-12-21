@@ -1,127 +1,81 @@
-// Each user's recent workouts, kept in memory and kept up to date with as few Hevy calls as possible.
+// Each user's recent workouts, kept in memory and kept up to date with as few calls as possible.
 //
 // First visit: fetch the latest ~150 workouts (up to 15 pages of 10).
-// After that:  ask Hevy only what changed since the last sync (/v1/workouts/events), at most once a minute.
-// Each exercise's history (and what's been done, for the exercise list) is read from this copy, so checking a goal
-// costs no extra Hevy calls. Hevy allows 1,000 requests per 5 minutes per server, so this matters.
-//
-// Memory stays bounded: workouts are slimmed to what the forecast needs, each user keeps at most
-// MAX_WORKOUTS, users idle for an hour are dropped, and there's a cap on users.
+// After that:  ask only for what changed since the last sync, at most once a minute.
+// Each exercise's history (and what's been done, for the exercise list) is read from this copy, so
+// checking a goal costs no extra calls. Hevy allows 1,000 requests per 5 minutes per server.
 import type { HistorySet } from '../../shared/api.ts';
-import { ownerKey, type HevyApi } from '../integrations/hevy/api.ts';
-import type { EventsPage, HevyWorkout, WorkoutsPage } from '../integrations/hevy/types.ts';
-import type { Session } from './sessions.ts';
+import type { Workout, WorkoutChange, WorkoutProvider } from './provider.ts';
+import { ownerKey, type Session } from './sessions.ts';
+import { createUserCache } from './userCache.ts';
 
-const FIRST_PAGES = 15;          // 10 workouts per page
-const MAX_EVENT_PAGES = 15;      // more changes than this: start over with a full fetch
+const FIRST_PAGES = 15;
+const MAX_CHANGE_PAGES = 15;     // more changes than this: start over with a full fetch
 const MAX_WORKOUTS = 300;
-const OVERLAP_MS = 60 * 1000;    // ask for a little before the last sync, in case our clock and Hevy's differ
-const IDLE_MS = 60 * 60 * 1000;
+const OVERLAP_MS = 60 * 1000;    // ask for a little before the last sync, in case our clock and the app's differ
 
 interface UserWorkouts {
-  byId: Map<string, HevyWorkout>;
+  byId: Map<string, Workout>;
   syncedAt: number; // when the last sync started
-  checkedAt: number; // when it finished
-  usedAt: number;
 }
 
-export function createWorkoutStore(hevy: HevyApi, { freshMs = 60_000, maxUsers = 1000 } = {}) {
-  const users = new Map<string, UserWorkouts>(); // insertion order = least recently used first
-  const syncing = new Map<string, Promise<void>>(); // one sync at a time per user
+export type WorkoutStore = ReturnType<typeof createWorkoutStore>;
 
-  setInterval(() => {
-    const cutoff = Date.now() - IDLE_MS;
-    for (const [k, u] of users) if (u.usedAt < cutoff) users.delete(k);
-  }, 5 * 60 * 1000).unref();
+export function createWorkoutStore(provider: WorkoutProvider, { freshMs = 60_000, maxUsers = 1000 } = {}) {
+  const cache = createUserCache<UserWorkouts>({ maxUsers });
 
-  async function fullSync(key: string, session: Session | null) {
-    const startedAt = Date.now();
-    const byId = new Map<string, HevyWorkout>();
+  async function fullSync(session: Session | null): Promise<UserWorkouts> {
+    const syncedAt = Date.now();
+    const byId = new Map<string, Workout>();
     for (let page = 1; page <= FIRST_PAGES; page++) {
-      const data = await hevy.get<WorkoutsPage>(`/v1/workouts?page=${page}&pageSize=10`, session, { cache: false });
-      for (const w of data?.workouts ?? []) byId.set(w.id, slim(w));
-      if (!data || page >= (data.page_count || 0)) break;
+      const { items, pageCount } = await provider.workouts(session, page);
+      for (const w of items) byId.set(w.id, w);
+      if (page >= pageCount) break;
     }
-    while (users.size >= maxUsers) users.delete(users.keys().next().value!);
-    users.set(key, { byId, syncedAt: startedAt, checkedAt: Date.now(), usedAt: Date.now() });
+    return { byId, syncedAt };
   }
 
-  /** Applies what changed since the last sync. False if there was too much: do a full sync instead. */
-  async function pullChanges(u: UserWorkouts, session: Session | null): Promise<boolean> {
-    const startedAt = Date.now();
-    const since = new Date(u.syncedAt - OVERLAP_MS).toISOString();
-    const changes: EventsPage['events'] = [];
+  /** The previous copy plus what changed since. Null if too much changed: do a full sync instead. */
+  async function pullChanges(previous: UserWorkouts, session: Session | null): Promise<UserWorkouts | null> {
+    const syncedAt = Date.now();
+    const since = new Date(previous.syncedAt - OVERLAP_MS);
+    const changes: WorkoutChange[] = [];
     for (let page = 1; ; page++) {
-      const q = new URLSearchParams({ page: String(page), pageSize: '10', since });
-      const data = await hevy.get<EventsPage>(`/v1/workouts/events?${q}`, session, { cache: false });
-      changes.push(...(data?.events ?? []));
-      if (!data || page >= (data.page_count || 0)) break;
-      if (page >= MAX_EVENT_PAGES) return false;
+      const { items, pageCount } = await provider.workoutChanges(session, since, page);
+      changes.push(...items);
+      if (page >= pageCount) break;
+      if (page >= MAX_CHANGE_PAGES) return null;
     }
-    // Only apply once every page arrived, so a failed sync never leaves a half-updated copy.
-    for (const e of changes) {
-      if (e.type === 'deleted') u.byId.delete(e.id);
-      else if (e.type === 'updated') u.byId.set(e.workout.id, slim(e.workout));
+    // Applied to a copy once every page arrived, so a failed sync never leaves a half-updated one.
+    const byId = new Map(previous.byId);
+    for (const c of changes) {
+      if (c.kind === 'deleted') byId.delete(c.id);
+      else byId.set(c.workout.id, c.workout);
     }
-    trim(u);
-    u.syncedAt = startedAt;
-    u.checkedAt = Date.now();
-    return true;
+    return { byId: keepNewest(byId, MAX_WORKOUTS), syncedAt };
   }
 
-  async function workouts(session: Session | null): Promise<HevyWorkout[]> {
-    const key = ownerKey(session);
-    const known = users.get(key);
-    if (!known || Date.now() - known.checkedAt >= freshMs) {
-      let running = syncing.get(key);
-      if (!running) {
-        running = (async () => {
-          if (!known || !(await pullChanges(known, session))) await fullSync(key, session);
-        })().finally(() => syncing.delete(key));
-        syncing.set(key, running);
-      }
-      await running;
-    }
-    const u = users.get(key)!;
-    u.usedAt = Date.now();
-    users.delete(key); // move to the back: most recently used
-    users.set(key, u);
+  /** The user's stored workouts, synced first if the copy is more than `freshMs` old. */
+  async function recent(session: Session | null): Promise<Workout[]> {
+    const u = await cache.get(ownerKey(session), freshMs, async (previous) =>
+      (previous && (await pullChanges(previous, session))) || fullSync(session));
     return [...u.byId.values()];
   }
 
   /** Every logged set of one exercise in the stored workouts. */
   async function history(session: Session | null, exerciseId: string): Promise<HistorySet[]> {
-    return (await workouts(session)).flatMap((w) =>
-      (w.exercises ?? [])
-        .filter((ex) => ex.exercise_template_id === exerciseId)
-        .flatMap((ex) => (ex.sets ?? []).map((s) => ({
-          date: w.start_time,
-          reps: s.reps,
-          weight_kg: s.weight_kg,
-          set_type: s.type ?? 'normal',
-        }))),
+    return (await recent(session)).flatMap((w) =>
+      w.exercises
+        .filter((ex) => ex.templateId === exerciseId)
+        .flatMap((ex) => ex.sets.map((s) => ({ date: w.startTime, reps: s.reps, weight_kg: s.weightKg, set_type: s.type }))),
     );
   }
 
-  return { recent: workouts, history };
+  return { recent, history };
 }
 
-/** Keep only what the forecast uses (no notes, media, etc.). */
-function slim(w: HevyWorkout): HevyWorkout {
-  return {
-    id: w.id,
-    start_time: w.start_time,
-    exercises: (w.exercises ?? []).map((ex) => ({
-      exercise_template_id: ex.exercise_template_id,
-      title: ex.title,
-      sets: (ex.sets ?? []).map((s) => ({ type: s.type, reps: s.reps ?? null, weight_kg: s.weight_kg ?? null })),
-    })),
-  };
-}
-
-/** Drop the oldest workouts beyond MAX_WORKOUTS. */
-function trim(u: UserWorkouts) {
-  if (u.byId.size <= MAX_WORKOUTS) return;
-  const newestFirst = [...u.byId.values()].sort((a, b) => b.start_time.localeCompare(a.start_time));
-  u.byId = new Map(newestFirst.slice(0, MAX_WORKOUTS).map((w) => [w.id, w]));
+function keepNewest(byId: Map<string, Workout>, max: number) {
+  if (byId.size <= max) return byId;
+  const newestFirst = [...byId.values()].sort((a, b) => b.startTime.localeCompare(a.startTime));
+  return new Map(newestFirst.slice(0, max).map((w) => [w.id, w]));
 }

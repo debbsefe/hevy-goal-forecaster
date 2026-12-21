@@ -1,0 +1,48 @@
+// Everything that differs between measures, in one place. Adding a measure means adding an entry
+// here (and to Metric in shared/api.ts); the rest of the forecast doesn't change.
+import type { Metric, Plan } from './types.ts';
+
+/** Epley: estimated 1-rep max from weight × reps. A single is the weight itself. */
+export const e1rm = (kg: number, reps: number) => (reps <= 1 ? kg : kg * (1 + reps / 30));
+
+const roundTo = (step: number) => (v: number) => Math.round(v / step) * step;
+
+export interface MetricRules {
+  unit: string;
+  /** How results are shown: whole reps, or the nearest 0.5 kg. */
+  round: (v: number) => number;
+  /** One working set's value for this measure, or null if the set doesn't count. */
+  valueOf: (set: { reps: number; weight_kg: number | null }) => number | null;
+  /** Progress per week assumed when there's too little data: deliberately modest. */
+  typicalRate: (current: number) => number;
+  /** How to train to reach `value`. */
+  plan: (value: number) => Plan;
+  /** How far from the planned path still counts as on plan. */
+  onPathMargin: (expected: number) => number;
+}
+
+export const METRICS: Record<Metric, MetricRules> = {
+  reps: {
+    unit: 'reps',
+    round: Math.round,
+    valueOf: (s) => s.reps,
+    typicalRate: (current) => Math.min(2, Math.max(0.5, current * 0.05)),
+    plan: (value) => {
+      const top = Math.round(value);
+      return { metric: 'reps', top, backOff: Math.max(1, Math.round(top * 0.65)) }; // 1 max set, then ~65%
+    },
+    onPathMargin: () => 1,
+  },
+  e1rm: {
+    unit: 'kg',
+    round: roundTo(0.5),
+    // e1RM is unreliable past ~12 reps, and needs a weight.
+    valueOf: (s) => (s.weight_kg && s.reps <= 12 ? e1rm(s.weight_kg, s.reps) : null),
+    typicalRate: (current) => current * 0.0075, // ~0.75% of 1RM per week
+    plan: (value) => {
+      const kgFor = (reps: number) => roundTo(2.5)(value / (1 + reps / 30)); // the weight that gives this 1RM
+      return { metric: 'e1rm', kgFor5: kgFor(5), kgFor3: kgFor(3) };
+    },
+    onPathMargin: (expected) => expected * 0.015,
+  },
+};

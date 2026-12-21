@@ -1,4 +1,4 @@
-import type { Forecast } from '../lib/forecast.ts';
+import type { Forecast } from '../lib/forecast/index.ts';
 import type { Goal } from '../lib/goals.ts';
 import { fmt, niceDate } from '../lib/format.ts';
 import { planText } from '../lib/copy.ts';

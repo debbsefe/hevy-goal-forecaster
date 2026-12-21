@@ -1,4 +1,4 @@
-import { METRICS, type Metric } from './forecast.ts';
+import { METRICS, type Metric } from './forecast/index.ts';
 
 export const fmt = (value: number, metric: Metric) => `${value} ${METRICS[metric].unit}`;
 

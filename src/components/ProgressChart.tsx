@@ -1,6 +1,6 @@
-import type { Forecast } from '../lib/forecast.ts';
+import type { Forecast } from '../lib/forecast/index.ts';
 import type { Goal } from '../lib/goals.ts';
-import { METRICS, WEEK, gainCurve, deadlineEnd } from '../lib/forecast.ts';
+import { METRICS, WEEK, gainCurve, deadlineEnd } from '../lib/forecast/index.ts';
 import { shortDate } from '../lib/format.ts';
 
 const W = 720, H = 260, P = { l: 44, r: 16, t: 16, b: 28 };

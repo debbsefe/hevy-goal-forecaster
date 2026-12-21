@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { localDate, WEEK } from '../lib/forecast.ts';
+import { localDate, WEEK } from '../lib/forecast/index.ts';
 import { fromDraft, toDraft, type Draft, type SavedGoal } from '../lib/goals.ts';
 import type { Account } from '../hooks/useAccount.ts';
 import { useSavedGoals } from '../hooks/useSavedGoals.ts';
