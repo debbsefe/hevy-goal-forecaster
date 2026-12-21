@@ -11,7 +11,7 @@ import { AppError } from '../errors.ts';
 import { send, type Route } from '../http.ts';
 import type { Session } from '../services/sessions.ts';
 
-export function apiRoutes({ oauthEnabled, sessions, hevy, workouts }: AppContext): Route[] {
+export function apiRoutes({ oauthEnabled, sessions, hevy, workouts, exercises }: AppContext): Route[] {
   const modeFor = (s: Session | null): Mode => {
     if (s?.tokens) return 'oauth';
     return oauthEnabled ? 'signed-out' : 'live';
@@ -45,7 +45,7 @@ export function apiRoutes({ oauthEnabled, sessions, hevy, workouts }: AppContext
 
   return [
     { path: '/api/status', handler: status },
-    { path: '/api/exercises', handler: (req, res) => data(req, res, (s) => workouts.exercises(s)) },
+    { path: '/api/exercises', handler: (req, res) => data(req, res, (s) => exercises.exercises(s)) },
     { path: /^\/api\/history\/([\w-]+)$/, handler: (req, res, _url, [id]) => data(req, res, (s) => workouts.history(s, id)) },
   ];
 }

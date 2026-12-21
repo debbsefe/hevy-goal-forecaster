@@ -2,12 +2,12 @@
 //
 // First visit: fetch the latest ~150 workouts (up to 15 pages of 10).
 // After that:  ask Hevy only what changed since the last sync (/v1/workouts/events), at most once a minute.
-// Both the exercise list and each exercise's history are read from this copy, so checking a goal
+// Each exercise's history (and what's been done, for the exercise list) is read from this copy, so checking a goal
 // costs no extra Hevy calls. Hevy allows 1,000 requests per 5 minutes per server, so this matters.
 //
 // Memory stays bounded: workouts are slimmed to what the forecast needs, each user keeps at most
 // MAX_WORKOUTS, users idle for an hour are dropped, and there's a cap on users.
-import type { ExerciseSummary, HistorySet } from '../../shared/api.ts';
+import type { HistorySet } from '../../shared/api.ts';
 import { ownerKey, type HevyApi } from '../integrations/hevy/api.ts';
 import type { EventsPage, HevyWorkout, WorkoutsPage } from '../integrations/hevy/types.ts';
 import type { Session } from './sessions.ts';
@@ -89,23 +89,6 @@ export function createWorkoutStore(hevy: HevyApi, { freshMs = 60_000, maxUsers =
     return [...u.byId.values()];
   }
 
-  /** Exercises the user has actually done, most frequent first. */
-  async function exercises(session: Session | null): Promise<ExerciseSummary[]> {
-    const byId = new Map<string, ExerciseSummary>();
-    for (const w of await workouts(session)) {
-      for (const ex of w.exercises ?? []) {
-        const id = ex.exercise_template_id;
-        if (!id) continue;
-        const e = byId.get(id) ?? { id, title: ex.title, sessions: 0, lastDone: null, hasWeight: false };
-        e.sessions++;
-        if (!e.lastDone || w.start_time > e.lastDone) e.lastDone = w.start_time;
-        if ((ex.sets ?? []).some((s) => (s.weight_kg ?? 0) > 0)) e.hasWeight = true;
-        byId.set(id, e);
-      }
-    }
-    return [...byId.values()].sort((a, b) => b.sessions - a.sessions);
-  }
-
   /** Every logged set of one exercise in the stored workouts. */
   async function history(session: Session | null, exerciseId: string): Promise<HistorySet[]> {
     return (await workouts(session)).flatMap((w) =>
@@ -120,7 +103,7 @@ export function createWorkoutStore(hevy: HevyApi, { freshMs = 60_000, maxUsers =
     );
   }
 
-  return { exercises, history };
+  return { recent: workouts, history };
 }
 
 /** Keep only what the forecast uses (no notes, media, etc.). */

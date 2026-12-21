@@ -102,3 +102,21 @@ a.button.secondary { background: #eef2ff; color: var(--accent); }
 .connect p { margin: 0 0 14px; line-height: 1.5; color: var(--muted); }
 .connect .error { color: var(--bad); }
 .connect-actions { display: flex; gap: 10px; flex-wrap: wrap; }
+
+/* Exercise picker */
+.field { display: grid; gap: 5px; }
+.field-label { font-size: 13px; font-weight: 600; color: var(--muted); }
+.picker { position: relative; }
+.picker input[role="combobox"] { width: 100%; box-sizing: border-box; }
+.picker input.has-value::placeholder { color: var(--ink); }
+.picker-value { position: absolute; left: 0; bottom: 0; width: 1px; height: 1px; opacity: 0; pointer-events: none; border: 0; padding: 0; }
+.picker-list {
+  position: absolute; z-index: 10; left: 0; right: 0; top: calc(100% + 4px); margin: 0; padding: 4px 0; list-style: none;
+  max-height: 320px; overflow-y: auto; background: #fff; border: 1px solid var(--line); border-radius: 8px;
+  box-shadow: 0 8px 24px rgb(0 0 0 / 0.08);
+}
+.picker-list [role="option"] { display: flex; justify-content: space-between; gap: 12px; padding: 8px 12px; cursor: pointer; font-size: 15px; color: var(--ink); }
+.picker-list [role="option"] small { color: var(--muted); font-size: 12px; white-space: nowrap; text-transform: capitalize; }
+.picker-list [role="option"].active { background: #eef3fe; }
+.picker-group { padding: 8px 12px 4px; font-size: 12px; font-weight: 600; color: var(--muted); text-transform: uppercase; letter-spacing: 0.04em; }
+.picker-empty { padding: 8px 12px; font-size: 13px; color: var(--muted); }

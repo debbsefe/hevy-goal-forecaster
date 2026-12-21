@@ -96,5 +96,10 @@ test('localDate gives the local calendar date, deadlineEnd the end of that local
 test('strength goal on an exercise without weights explains why', () => {
   const f = forecast(steady, { metric: 'e1rm', target: 100, deadline: deadline(8) }, NOW);
   assert.deepEqual(f, { error: 'no-weighted-sets' });
-  assert.deepEqual(forecast([], { metric: 'e1rm', target: 100, deadline: deadline(8) }, NOW), { error: 'no-sets' });
+  const warmupsOnly = [{ date: day(1), reps: 10, weight_kg: 40, set_type: 'warmup' }];
+  assert.deepEqual(forecast(warmupsOnly, { metric: 'e1rm', target: 100, deadline: deadline(8) }, NOW), { error: 'no-sets' });
+});
+
+test('an exercise never logged says there is no history yet', () => {
+  assert.deepEqual(forecast([], { metric: 'reps', target: 20, deadline: deadline(8) }, NOW), { error: 'no-history' });
 });

@@ -12,7 +12,7 @@ const base = (srv: Server) => `http://127.0.0.1:${(srv.address() as { port: numb
 // ----- fake Hevy -----
 const hevy = {
   tokenCalls: [] as Record<string, string>[], apiAuth: [] as (string | undefined)[], calls: [] as string[],
-  events: [] as unknown[], refreshFails: false, refreshDown: false, expiresIn: 3600, n: 0, users: 0,
+  events: [] as unknown[], templatesForbidden: false, templatesMissingPage: false, refreshFails: false, refreshDown: false, expiresIn: 3600, n: 0, users: 0,
 };
 let hevySrv: Server, appSrv: Server, APP: string;
 
@@ -48,6 +48,17 @@ await (async () => {
       hevy.apiAuth.push(req.headers.authorization);
       hevy.calls.push(`${req.headers.authorization} ${url}`);
       if (req.headers.authorization === 'Bearer na3') { res.writeHead(200); return res.end('not json'); }
+      if (url.startsWith('/v1/exercise_templates') && hevy.templatesForbidden) return json(403, { error: 'forbidden' });
+      if (url.startsWith('/v1/exercise_templates') && hevy.templatesMissingPage && url.includes('page=2')) return json(404, {});
+      if (url.startsWith('/v1/exercise_templates')) {
+        const page = Number(new URL(url, 'http://x').searchParams.get('page'));
+        const all = [
+          { id: 'T1', title: 'Push Up', type: 'bodyweight_reps', primary_muscle_group: 'chest', equipment: 'none' },
+          { id: 'T2', title: 'Bench Press (Barbell)', type: 'weight_reps', primary_muscle_group: 'chest', equipment: 'barbell' },
+          { id: 'T3', title: 'Running', type: 'distance_duration', primary_muscle_group: 'cardio', equipment: 'none' },
+        ];
+        return json(200, { page, page_count: 2, exercise_templates: page === 1 ? all.slice(0, 2) : all.slice(2) });
+      }
       if (url.startsWith('/v1/workouts/events')) return json(200, { page: 1, page_count: 1, events: hevy.events });
       if (url.startsWith('/v1/workouts') && req.headers.authorization === 'Bearer na2') {
         return json(200, { page: 1, page_count: 1, workouts: [{ id: 'w9', start_time: '2026-12-01T10:00:00Z', exercises: [{ exercise_template_id: 'T9', title: 'Squat', sets: [{ type: 'normal', reps: 5, weight_kg: 100 }] }] }] });
@@ -151,8 +162,10 @@ test('expiring tokens are refreshed and the rotated refresh token is used next',
   await c('/api/history/T1');
   await c('/api/exercises');
   const refreshes = hevy.tokenCalls.slice(before).filter((t) => t.grant_type === 'refresh_token');
-  assert.deepEqual(refreshes.map((t) => t.refresh_token), ['r0', 'r1']);
-  assert.equal(hevy.apiAuth.at(-1), 'Bearer a2');
+  // Every refresh spends the token the previous one returned, never one twice.
+  assert.ok(refreshes.length >= 2);
+  assert.deepEqual(refreshes.map((t) => t.refresh_token), refreshes.map((_, i) => `r${i}`));
+  assert.equal(hevy.apiAuth.at(-1), `Bearer a${refreshes.length}`);
   // username survives refreshes (refresh responses don't include it)
   assert.equal((await (await c('/api/status')).json()).user.username, 'jane_lifts');
   hevy.expiresIn = 3600;
@@ -284,4 +297,39 @@ test('first visit fetches workouts; later visits only ask for changes and apply 
   assert.deepEqual(sets.map((s: { reps: number }) => s.reps), [22]);
   const paths = hevy.calls.slice(token).map((l) => l.split(' ')[2].split('?')[0]);
   assert.deepEqual(paths, ['/v1/workouts', '/v1/workouts/events'], 'one full fetch, then only changes');
+});
+
+test('/api/exercises lists the whole library merged with history, and keeps the library for hours', async () => {
+  const c = client();
+  await signIn(c);
+  const before = hevy.calls.length;
+  const list = await (await c('/api/exercises')).json();
+  assert.deepEqual(list.map((e: { title: string }) => e.title), ['Push Up', 'Bench Press (Barbell)']); // Running: distance, left out
+  assert.equal(list[0].lastDone, '2026-12-01T10:00:00Z');
+  assert.equal(list[1].metric, 'e1rm');
+  await c('/api/exercises');
+  const templateCalls = hevy.calls.slice(before).filter((l) => l.includes('/v1/exercise_templates'));
+  assert.equal(templateCalls.length, 2, 'both pages fetched once, then cached');
+});
+
+test('a 403 on the exercise library keeps the user signed in and falls back to their history', async () => {
+  const c = client();
+  await signIn(c);
+  hevy.templatesForbidden = true;
+  const r = await c('/api/exercises');
+  hevy.templatesForbidden = false;
+  assert.equal(r.status, 200);
+  assert.deepEqual((await r.json()).map((e: { title: string }) => e.title), ['Push Up']);
+  assert.equal((await (await c('/api/status')).json()).mode, 'oauth');
+});
+
+test('a missing library page is not cached: the list falls back to history and retries next time', async () => {
+  const c = client();
+  await signIn(c);
+  hevy.templatesMissingPage = true;
+  const partial = await (await c('/api/exercises')).json();
+  hevy.templatesMissingPage = false;
+  assert.deepEqual(partial.map((e: { title: string }) => e.title), ['Push Up'], 'history only, not a half library');
+  const full = await (await c('/api/exercises')).json();
+  assert.deepEqual(full.map((e: { title: string }) => e.title), ['Push Up', 'Bench Press (Barbell)']);
 });
