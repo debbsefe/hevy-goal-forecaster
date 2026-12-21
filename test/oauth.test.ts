@@ -12,7 +12,7 @@ const base = (srv: Server) => `http://127.0.0.1:${(srv.address() as { port: numb
 // ----- fake Hevy -----
 const hevy = {
   tokenCalls: [] as Record<string, string>[], apiAuth: [] as (string | undefined)[], calls: [] as string[],
-  events: [] as unknown[], refreshFails: false, refreshDown: false, expiresIn: 3600, n: 0, users: 0,
+  events: [] as unknown[], templatesForbidden: false, refreshFails: false, refreshDown: false, expiresIn: 3600, n: 0, users: 0,
 };
 let hevySrv: Server, appSrv: Server, APP: string;
 
@@ -48,6 +48,7 @@ await (async () => {
       hevy.apiAuth.push(req.headers.authorization);
       hevy.calls.push(`${req.headers.authorization} ${url}`);
       if (req.headers.authorization === 'Bearer na3') { res.writeHead(200); return res.end('not json'); }
+      if (url.startsWith('/v1/exercise_templates') && hevy.templatesForbidden) return json(403, { error: 'forbidden' });
       if (url.startsWith('/v1/exercise_templates')) {
         const page = Number(new URL(url, 'http://x').searchParams.get('page'));
         const all = [
@@ -308,4 +309,15 @@ test('/api/exercises lists the whole library merged with history, and keeps the 
   await c('/api/exercises');
   const templateCalls = hevy.calls.slice(before).filter((l) => l.includes('/v1/exercise_templates'));
   assert.equal(templateCalls.length, 2, 'both pages fetched once, then cached');
+});
+
+test('a 403 on the exercise library keeps the user signed in and falls back to their history', async () => {
+  const c = client();
+  await signIn(c);
+  hevy.templatesForbidden = true;
+  const r = await c('/api/exercises');
+  hevy.templatesForbidden = false;
+  assert.equal(r.status, 200);
+  assert.deepEqual((await r.json()).map((e: { title: string }) => e.title), ['Push Up']);
+  assert.equal((await (await c('/api/status')).json()).mode, 'oauth');
 });

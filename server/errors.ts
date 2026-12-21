@@ -10,6 +10,7 @@ export const ERRORS: Record<ErrorCode, { status: number; reauth: boolean; messag
   rate_limited:         { status: 503, reauth: false, message: `${PROVIDER} is getting too many requests right now. Wait a few minutes and try again.` },
   // Personal-key mode is Hevy-only (env var name, Pro requirement), so this one names Hevy directly.
   bad_api_key:          { status: 502, reauth: false, message: 'Hevy rejected the API key. Check HEVY_API_KEY in .env (the key needs Hevy Pro).' },
+  not_permitted:        { status: 502, reauth: false, message: `${PROVIDER} didn't allow this app to read that. Check the app's permissions in the ${PROVIDER} developer portal.` },
   provider_error:       { status: 502, reauth: false, message: `${PROVIDER} returned an error. Try again in a moment.` },
   cross_site:           { status: 403, reauth: false, message: 'This request came from another website, so it was blocked. Open the app directly and try again.' },
   unknown_host:         { status: 421, reauth: false, message: 'Unknown host. Set APP_URL to the address you open this app at.' },

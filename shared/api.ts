@@ -51,6 +51,7 @@ export type ErrorCode =
   | 'rate_limited'
   | 'bad_api_key'
   | 'provider_error'
+  | 'not_permitted'
   | 'cross_site'
   | 'unknown_host'
   | 'not_found'

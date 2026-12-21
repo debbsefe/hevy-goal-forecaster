@@ -48,9 +48,12 @@ export function createHevyApi({ apiBase, apiKey, maxCacheEntries = 2000 }: HevyA
     if (res.status === 401 && withTokens) res = await call(true); // token revoked or clock skew: refresh once
     const where = path.split('?')[0];
     if (res.status === 404) return null;
-    if (res.status === 401 || res.status === 403) {
+    // 401 after a refresh: the login is gone. 403: the login works but may not read this endpoint
+    // (e.g. the OAuth app lacks a permission), so it must not sign the user out.
+    if (res.status === 401 || (res.status === 403 && !withTokens)) {
       throw new AppError(withTokens ? 'login_expired' : 'bad_api_key', { detail: `${res.status} on ${where}` });
     }
+    if (res.status === 403) throw new AppError('not_permitted', { detail: `403 on ${where}` });
     if (res.status === 429) throw new AppError('rate_limited');
     if (!res.ok) throw new AppError('provider_error', { detail: `${res.status} on ${where}` });
     const data = (await res.json()) as T;

@@ -4,6 +4,7 @@
 // The library rarely changes, so each user's copy is kept for hours: a few Hevy calls (100 per page)
 // per user per TTL. Time and distance exercises are left out because the forecast can't measure them.
 import type { ExerciseSummary, Metric } from '../../shared/api.ts';
+import { AppError } from '../errors.ts';
 import { ownerKey, type HevyApi } from '../integrations/hevy/api.ts';
 import type { HevyExerciseTemplate, HevyWorkout, TemplatesPage } from '../integrations/hevy/types.ts';
 import type { Session } from './sessions.ts';
@@ -56,8 +57,19 @@ export function createExerciseLibrary(
     return running;
   }
 
+  /** The library, or none if Hevy won't let this login read it: the picker then lists only what's been done. */
+  async function templatesOrNone(session: Session | null) {
+    try {
+      return await templates(session);
+    } catch (e) {
+      if (!(e instanceof AppError && e.code === 'not_permitted')) throw e;
+      console.warn(`[not_permitted] ${e.detail}: listing exercises from history only`);
+      return [];
+    }
+  }
+
   async function exercises(session: Session | null): Promise<ExerciseSummary[]> {
-    const [t, w] = await Promise.all([templates(session), workouts.recent(session)]);
+    const [t, w] = await Promise.all([templatesOrNone(session), workouts.recent(session)]);
     return mergeExercises(t, w);
   }
 
