@@ -85,6 +85,20 @@ On the free plan the server sleeps after ~15 idle minutes: the next visit takes 
    A flat or falling trend → stalled.
 5. **Checkpoints.** Weekly targets from today's level to the target, along the same curve.
 
+## Related exercises
+
+`data/exercise-relations.json` groups Hevy exercises into families of the same movement, with a
+factor that converts a level in one to an estimate for another (see `src/lib/forecast/relations.ts`).
+It was written with AI once, reviewed by hand and committed; the app makes no AI calls.
+
+To update it after Hevy adds exercises:
+
+1. Sign in locally, save http://localhost:3000/api/exercises as `data/exercises.json` (git-ignored),
+   then run `node --import tsx scripts/snapshot-library.ts data/exercises.json`.
+2. Add the new exercises to `data/exercise-relations.json` (by hand or with an AI assistant, given the
+   rules at the top of `relations.ts`), then review the numbers.
+3. `npm test` checks every id, title and number, and spot-checks common pairs.
+
 ## Layout
 
 ```
@@ -112,10 +126,13 @@ server/                          layered: routes -> services -> integrations; se
 src/App.tsx            picks the page: connect screen or goal page
 src/pages/             GoalPage: form, saved goals, result
 src/hooks/             useAccount (who's signed in), useForecast (run a goal), useSavedGoals
-src/lib/forecast/      forecast logic, pure and tested: forecast, history, trend, plan, metrics (per-measure rules), dates
+src/lib/forecast/      forecast logic, pure and tested: forecast, history, trend, plan, metrics (per-measure rules), dates,
+                       relations (related exercises and level conversion)
 shared/api.ts          types for what the API sends; used by server and client
 src/lib/copy.ts        the words for forecast notes, plans and errors
 src/lib/goals.ts       what counts as "the same goal"
 src/components/        UI pieces: exercise picker, verdict, stats, chart (SVG), checkpoints, saved goals, connect
+data/                  exercise-library.json (Hevy's templates), exercise-relations.json (related exercises)
+scripts/               snapshot-library.ts: refresh data/exercise-library.json
 test/                  node:test tests: forecast, goals, sessions, OAuth flow against a fake Hevy
 ```
