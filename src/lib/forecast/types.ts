@@ -12,6 +12,8 @@ export interface GoalInput {
   /** Set once the goal is saved: when tracking started and from what level. */
   createdAt?: number;
   baseline?: number;
+  /** YYYY-MM-DD the target was first hit. Once reached, a goal stays reached. */
+  reachedOn?: string;
 }
 
 /** Things worth telling the user about the forecast. */
@@ -24,6 +26,13 @@ export type Note =
 export type Plan =
   | { metric: 'reps'; top: number; backOff: number }
   | { metric: 'e1rm'; kgFor5: number; kgFor3: number };
+
+/** What to hit this calendar week, and whether a logged set already did. */
+export interface WeekTarget { value: number; plan: Plan; done: boolean }
+/** The latest session, compared with the level before it (null when it was the first). */
+export interface LastSession { date: string; value: number; change: number | null }
+/** The road from where a goal started to its target. */
+export interface Path { from: number; start: number; to: number; end: number }
 
 export interface Checkpoint { week: number; date: string; value: number; plan: Plan }
 export interface Tracking { expected: number; status: 'ahead' | 'on-path' | 'behind'; weeksIn: number }
@@ -44,8 +53,10 @@ export interface Forecast {
   rate: number;
   confidence: Confidence;
   weeksLeft: number;
-  neededPerWeek: number;
+  /** The starting rate that would reach the target in time, slowing like `rate` does, so the two compare. */
+  neededRate: number;
   projected: number;
+  projectedRaw: number;
   verdict: Verdict;
   etaDate: string | null;
   sessions: Point[];
@@ -55,4 +66,9 @@ export interface Forecast {
   notes: Note[];
   checkpoints: Checkpoint[];
   tracking: Tracking | null;
+  reachedOn: string | null;
+  thisWeek: WeekTarget | null;
+  lastSession: LastSession;
+  /** Sessions in the last 4 weeks. */
+  recentSessions: number;
 }

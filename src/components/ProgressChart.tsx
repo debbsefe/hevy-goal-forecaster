@@ -1,75 +1,86 @@
-import type { Forecast } from '../lib/forecast/index.ts';
-import type { Goal } from '../lib/goals.ts';
-import { METRICS, WEEK, gainCurve, deadlineEnd } from '../lib/forecast/index.ts';
-import { shortDate } from '../lib/format.ts';
+import { Lightbulb } from 'lucide-react';
+import { deadlineEnd, gainCurve, METRICS, WEEK, type Forecast } from '../lib/forecast/index.ts';
+import type { SavedGoal } from '../lib/goals.ts';
+import { chartHeadline, noteText, VERDICTS } from '../lib/copy.ts';
+import { fmt, shortDate } from '../lib/format.ts';
+import { useWidth } from '../hooks/useWidth.ts';
+import Panel from './Panel.tsx';
 
-const W = 720, H = 260, P = { l: 44, r: 16, t: 16, b: 28 };
+const H = 260, P = { l: 8, r: 10, t: 30, b: 28 };
+const POINTS = 24;
+/** Outlined in the card's colour, so labels stay readable on top of lines. */
+const LABEL = 'stroke-card [paint-order:stroke] [stroke-width:4px]';
+const END = {
+  good: { line: 'stroke-good', dot: 'fill-good', text: 'fill-good' },
+  warn: { line: 'stroke-warn', dot: 'fill-warn', text: 'fill-warn' },
+  bad: { line: 'stroke-bad', dot: 'fill-bad', text: 'fill-bad' },
+};
 
-/** Session bests (last 6 months), recent trend, projection to the deadline, target line. Plain SVG. */
-export default function ProgressChart({ goal, result: r }: { goal: Goal; result: Forecast }) {
+/** One line: what you've done, then where it leads, against the goal. The title says what it means. */
+export default function ProgressChart({ goal, result: r }: { goal: SavedGoal; result: Forecast }) {
+  const [box, W] = useWidth<HTMLDivElement>(720);
   const now = Date.now();
   const end = deadlineEnd(goal.deadline);
-  const sessions = r.sessions.filter((s) => s.t > now - 26 * WEEK);
+  const ahead = r.verdict !== 'achieved' && end > now;
+  const colour = END[VERDICTS[r.verdict].tone];
+
+  const start = Math.min(now - 16 * WEEK, (goal.createdAt ?? now) - 4 * WEEK);
+  const sessions = r.sessions.filter((s) => s.t > start);
   const t0 = Math.min(sessions[0]?.t ?? now, now - 4 * WEEK);
-  const t1 = Math.max(end, now + WEEK);
-  const vals = [...sessions.map((s) => s.value), goal.target, r.projected, r.currentRaw];
-  const lo = Math.floor(Math.min(...vals) * 0.9);
-  const hi = Math.ceil(Math.max(...vals) * 1.05);
+  const t1 = ahead ? end : now;
+  const values = [...sessions.map((s) => s.value), goal.target, r.currentRaw, ...(ahead ? [r.projectedRaw] : [])];
+  const min = Math.min(...values), max = Math.max(...values);
+  const lo = min - Math.max(1, (max - min) * 0.2);
   const x = (t: number) => P.l + ((t - t0) / (t1 - t0)) * (W - P.l - P.r);
-  const y = (v: number) => H - P.b - ((v - lo) / (hi - lo || 1)) * (H - P.t - P.b);
-  const round = METRICS[goal.metric].round;
+  const y = (v: number) => H - P.b - ((v - lo) / (max - lo)) * (H - P.t - P.b);
 
-  const gridValues = Array.from({ length: 5 }, (_, i) => lo + ((hi - lo) * i) / 4);
+  const history = [...sessions.map((s) => `${x(s.t)},${y(s.value)}`), `${x(now)},${y(r.currentRaw)}`];
+  const forecast = Array.from({ length: POINTS + 1 }, (_, i) => now + ((end - now) * i) / POINTS)
+    .map((t) => `${x(t)},${y(r.currentRaw + Math.max(0, r.rate) * gainCurve((t - now) / WEEK))}`).join(' ');
 
-  let trend = null;
-  if (r.fit) {
-    const a = now - 7 * WEEK;
-    const fit = r.fit;
-    const v = (t: number) => fit.intercept + fit.slope * ((t - now) / WEEK);
-    trend = <line className="trend" x1={x(a)} y1={y(v(a))} x2={x(now)} y2={y(v(now))} />;
-  }
-
-  let projection = null;
-  if (r.verdict !== 'missed' && end > now) {
-    const weeks = (end - now) / WEEK;
-    const pts = Array.from({ length: 25 }, (_, i) => {
-      const w = (weeks * i) / 24;
-      return `${x(now + w * WEEK)},${y(r.currentRaw + Math.max(0, r.rate) * gainCurve(w))}`;
-    });
-    projection = <polyline className="proj" points={pts.join(' ')} />;
-  }
+  const goalY = y(goal.target), nowY = y(r.currentRaw), endY = y(r.projectedRaw);
+  // Labels go above their point, or below it where the goal line is in the way.
+  const labelY = (at: number) => (at - goalY > 40 || at < goalY ? at - 12 : at + 34);
+  const roomForToday = x(now) - x(t0) > 90 && x(t1) - x(now) > 90;
 
   return (
-    <div className="card">
-      <h2>History and projection</h2>
-      <svg viewBox={`0 0 ${W} ${H}`} role="img" aria-label="Session bests, trend and projection to the deadline">
-        {gridValues.map((v) => (
-          <g key={v}>
-            <line className="grid" x1={P.l} x2={W - P.r} y1={y(v)} y2={y(v)} />
-            <text className="axis" x={P.l - 6} y={y(v) + 4} textAnchor="end">{Math.round(v)}</text>
+    <Panel title={chartHeadline(goal, r)}>
+      <div ref={box}>
+        <svg width={W} height={H} viewBox={`0 0 ${W} ${H}`} role="img" className="block max-w-full text-xs"
+          aria-label={`${goal.title}: ${fmt(r.current, goal.metric)} now, goal ${fmt(goal.target, goal.metric)}. ${chartHeadline(goal, r)}`}>
+          <polygon className="fill-foreground/6" points={`${x(sessions[0]?.t ?? now)},${H - P.b} ${history.join(' ')} ${x(now)},${H - P.b}`} />
+          <line className="stroke-border" x1={P.l} x2={W - P.r} y1={H - P.b} y2={H - P.b} />
+          <line className="stroke-muted-foreground" strokeDasharray="2 4" x1={P.l} x2={W - P.r} y1={goalY} y2={goalY} />
+          <polyline className="fill-none stroke-foreground" strokeWidth="2.5" strokeLinejoin="round" points={history.join(' ')} />
+          {ahead && <polyline className={`fill-none ${colour.line}`} strokeWidth="2.5" strokeDasharray="6 5" points={forecast} />}
+
+          {sessions.map((s) => (
+            <circle key={s.t} className="fill-transparent" cx={x(s.t)} cy={y(s.value)} r="10">
+              <title>{shortDate(s.t)}: {fmt(METRICS[goal.metric].round(s.value), goal.metric)}</title>
+            </circle>
+          ))}
+          <circle className="fill-foreground stroke-card" strokeWidth="2" cx={x(now)} cy={nowY} r="6" />
+          {ahead && <circle className={`stroke-card ${colour.dot}`} strokeWidth="2" cx={x(end)} cy={endY} r="6" />}
+
+          <g className={LABEL}>
+            <text className="fill-foreground font-medium" x={P.l} y={goalY - 9}>Goal: {fmt(goal.target, goal.metric)}</text>
+            <text className="fill-foreground font-medium" x={x(now)} y={labelY(nowY)} textAnchor="end">Now: {fmt(r.current, goal.metric)}</text>
+            {ahead && <text className={`font-medium ${colour.text}`} x={W - 2} y={labelY(endY)} textAnchor="end">{fmt(r.projected, goal.metric)}</text>}
           </g>
-        ))}
-        <line className="marker" x1={x(now)} x2={x(now)} y1={P.t} y2={H - P.b} />
-        <line className="marker" x1={x(end)} x2={x(end)} y1={P.t} y2={H - P.b} />
-        <line className="tgt" x1={P.l} x2={W - P.r} y1={y(goal.target)} y2={y(goal.target)} />
-        <text className="tgt-label" x={W - P.r} y={y(goal.target) - 6} textAnchor="end">Target {goal.target}</text>
-        {trend}
-        {projection}
-        {sessions.map((s) => (
-          <circle key={s.t} className="pt" cx={x(s.t)} cy={y(s.value)} r="3.5">
-            <title>{shortDate(s.t)}: {round(s.value)}</title>
-          </circle>
-        ))}
-        <text className="axis" x={x(t0)} y={H - 8} textAnchor="start">{shortDate(t0)}</text>
-        <text className="axis" x={x(now)} y={H - 8} textAnchor="middle">Today</text>
-        <text className="axis" x={x(end)} y={H - 8} textAnchor="end">{shortDate(end)}</text>
-      </svg>
-      <div className="legend">
-        <span><i className="dot" />Session best</span>
-        <span><i className="line" />Your trend</span>
-        <span><i className="dash" />Projection</span>
-        <span><i className="target" />Target</span>
+          <g className="fill-muted-foreground">
+            <text x={P.l} y={H - 8}>{shortDate(t0)}</text>
+            {ahead && roomForToday && <text x={x(now)} y={H - 8} textAnchor="middle">Today</text>}
+            <text x={W - P.r} y={H - 8} textAnchor="end">{ahead ? shortDate(end) : 'Today'}</text>
+          </g>
+        </svg>
       </div>
-    </div>
+      {r.notes.length > 0 && (
+        <ul className="grid gap-2 border-t pt-4 text-sm text-muted-foreground">
+          {r.notes.map((n) => (
+            <li key={n.kind} className="flex gap-2.5"><Lightbulb className="mt-0.5 size-4 shrink-0" aria-hidden="true" />{noteText(n)}</li>
+          ))}
+        </ul>
+      )}
+    </Panel>
   );
 }

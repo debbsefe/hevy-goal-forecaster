@@ -1,10 +1,9 @@
-// What makes two goals "the same". One rule, used everywhere.
+// Goals: what they hold, and what makes two of them "the same". One rule, used everywhere.
 //
-// - goalKey: one saved goal per exercise + measure. Saving a new target for the same
-//   exercise and measure replaces the old one.
-// - sameGoal: the exact goal (key + target + deadline). Only an exact match counts as
-//   "saved", and only then do we know when tracking started and from what level.
-import type { Metric } from './forecast/index.ts';
+// - goalKey: exercise + measure. There is one active goal per key; a new one replaces it.
+//   Reached goals stay as a record.
+// - sameGoal: key + target + deadline. Saving the same goal again changes nothing.
+import { localDate, WEEK, type Metric } from './forecast/index.ts';
 
 export interface Goal {
   exerciseId: string;
@@ -15,9 +14,12 @@ export interface Goal {
 
 /** A goal saved in this browser: remembers when tracking started and from what level. */
 export interface SavedGoal extends Goal {
+  id: string;
   title: string;
   createdAt: number;
   baseline: number;
+  /** YYYY-MM-DD, once the target has been hit. */
+  reachedOn?: string;
 }
 
 /** What the form edits: target is still text while typing. */
@@ -25,29 +27,54 @@ export interface Draft extends Omit<Goal, 'target'> {
   target: string;
 }
 
-type Identity = Pick<Goal, 'exerciseId' | 'metric'> & { target: number | string; deadline: string };
+export const goalKey = (g: Pick<Goal, 'exerciseId' | 'metric'>) => `${g.exerciseId}:${g.metric}`;
 
-export const goalKey = (g: Pick<Identity, 'exerciseId' | 'metric'> & Partial<Identity>) => `${g.exerciseId}:${g.metric}`;
+export const sameGoal = (a: Goal, b: Goal) => goalKey(a) === goalKey(b) && a.target === b.target && a.deadline === b.deadline;
 
-export const sameGoal = (a: Identity, b: Identity) =>
-  goalKey(a) === goalKey(b) && Number(a.target) === Number(b.target) && a.deadline === b.deadline;
+/** The active goal this one would take the place of. */
+export const activeGoalFor = (goals: SavedGoal[], g: Pick<Goal, 'exerciseId' | 'metric'>) =>
+  goals.find((s) => !s.reachedOn && goalKey(s) === goalKey(g)) ?? null;
 
-/** The saved copy of this exact goal, if any. */
-export const findSaved = (saved: SavedGoal[], goal: Identity) => saved.find((g) => sameGoal(g, goal)) ?? null;
-
-export const toSaved = (
-  goal: Goal & Partial<SavedGoal>,
-  { title, currentLevel, now = Date.now() }: { title: string; currentLevel: number; now?: number },
+/** Starts tracking from today's level. Changing a goal starts it again, keeping its id. */
+export const startGoal = (
+  { exerciseId, metric, target, deadline }: Goal,
+  { title, currentLevel, id, now = Date.now() }: { title: string; currentLevel: number; id?: string; now?: number },
 ): SavedGoal => ({
-  exerciseId: goal.exerciseId,
-  metric: goal.metric,
-  target: Number(goal.target),
-  deadline: goal.deadline,
-  title,
-  createdAt: goal.createdAt ?? now,
-  baseline: goal.baseline ?? currentLevel,
+  id: id ?? `${exerciseId}:${metric}:${now}`,
+  exerciseId, metric, target, deadline, title,
+  createdAt: now,
+  baseline: currentLevel,
 });
+
+const DATE = /^\d{4}-\d{2}-\d{2}$/;
+
+/** Saved goals from storage or an imported file. Anything that isn't a complete goal is left out. */
+export function readSavedGoals(data: unknown): SavedGoal[] {
+  if (!Array.isArray(data)) return [];
+  return data.flatMap((g): SavedGoal[] => {
+    if (!g || typeof g !== 'object') return [];
+    const { id, exerciseId, metric, target, deadline, title, createdAt, baseline, reachedOn } = g as Record<string, unknown>;
+    if (typeof exerciseId !== 'string' || typeof title !== 'string' || (metric !== 'reps' && metric !== 'e1rm')) return [];
+    if (typeof target !== 'number' || !(target > 0) || typeof deadline !== 'string' || !DATE.test(deadline)) return [];
+    if (typeof createdAt !== 'number' || !Number.isFinite(createdAt) || typeof baseline !== 'number' || !Number.isFinite(baseline)) return [];
+    return [{
+      id: typeof id === 'string' && id ? id : `${exerciseId}:${metric}:${createdAt}`, // goals saved before ids existed
+      exerciseId, metric, target, deadline, title, createdAt, baseline,
+      ...(typeof reachedOn === 'string' && DATE.test(reachedOn) ? { reachedOn } : {}),
+    }];
+  });
+}
 
 export const toDraft = (g: Goal): Draft => ({ exerciseId: g.exerciseId, metric: g.metric, target: String(g.target), deadline: g.deadline });
 
-export const fromDraft = (d: Draft): Goal => ({ ...d, target: Number(d.target) });
+/** The goal being typed, or null while it's incomplete. */
+export function fromDraft(d: Draft, now = Date.now()): Goal | null {
+  const target = Number(d.target);
+  if (!d.exerciseId || !(target > 0) || !d.deadline || d.deadline < localDate(now)) return null;
+  return { ...d, target };
+}
+
+const DEFAULT_WEEKS = 12;
+export const defaultDeadline = (now = Date.now()) => localDate(now + DEFAULT_WEEKS * WEEK);
+
+export const emptyDraft = (): Draft => ({ exerciseId: '', metric: 'reps', target: '', deadline: defaultDeadline() });

@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import type { ExerciseSummary, Status } from '../../shared/api.ts';
 import { getStatus, getExercises, ApiError } from '../lib/api.ts';
 
@@ -14,10 +14,10 @@ export function useAccount() {
   const [exercises, setExercises] = useState<ExerciseSummary[] | null>(null); // null while loading
   const [error, setError] = useState('');
 
-  const signOut = (err?: Error) => {
+  const signOut = useCallback((err?: Error) => {
     setStatus((s) => ({ oauthEnabled: true, ...s, mode: 'signed-out', user: null }));
     setError(err?.message ?? '');
-  };
+  }, []);
 
   useEffect(() => {
     (async () => {
@@ -32,7 +32,7 @@ export function useAccount() {
         setError(e instanceof Error ? e.message : String(e));
       }
     })();
-  }, []);
+  }, [signOut]);
 
   const signedIn = status?.mode === 'oauth' || status?.mode === 'live';
   // Saved goals are kept per account in this browser.

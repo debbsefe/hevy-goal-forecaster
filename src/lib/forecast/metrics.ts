@@ -7,16 +7,23 @@ export const e1rm = (kg: number, reps: number) => (reps <= 1 ? kg : kg * (1 + re
 
 const roundTo = (step: number) => (v: number) => Math.round(v / step) * step;
 
+/** The weight that gives this 1RM in a set of `reps`, to the nearest 2.5 kg. */
+const kgFor = (value: number, reps: number) => roundTo(2.5)(value / (1 + reps / 30));
+
 export interface MetricRules {
   unit: string;
   /** How results are shown: whole reps, or the nearest 0.5 kg. */
   round: (v: number) => number;
+  /** Suggested targets are multiples of this. */
+  targetStep: number;
   /** One working set's value for this measure, or null if the set doesn't count. */
   valueOf: (set: { reps: number; weight_kg: number | null }) => number | null;
   /** Progress per week assumed when there's too little data: deliberately modest. */
   typicalRate: (current: number) => number;
   /** How to train to reach `value`. */
   plan: (value: number) => Plan;
+  /** The session value that ticks off a target of `value`: doing the plan's set always counts. */
+  doneAt: (value: number) => number;
   /** How far from the planned path still counts as on plan. */
   onPathMargin: (expected: number) => number;
 }
@@ -25,24 +32,26 @@ export const METRICS: Record<Metric, MetricRules> = {
   reps: {
     unit: 'reps',
     round: Math.round,
+    targetStep: 1,
     valueOf: (s) => s.reps,
     typicalRate: (current) => Math.min(2, Math.max(0.5, current * 0.05)),
     plan: (value) => {
       const top = Math.round(value);
       return { metric: 'reps', top, backOff: Math.max(1, Math.round(top * 0.65)) }; // 1 max set, then ~65%
     },
+    doneAt: Math.round,
     onPathMargin: () => 1,
   },
   e1rm: {
     unit: 'kg',
     round: roundTo(0.5),
+    targetStep: 2.5,
     // e1RM is unreliable past ~12 reps, and needs a weight.
     valueOf: (s) => (s.weight_kg && s.reps <= 12 ? e1rm(s.weight_kg, s.reps) : null),
     typicalRate: (current) => current * 0.0075, // ~0.75% of 1RM per week
-    plan: (value) => {
-      const kgFor = (reps: number) => roundTo(2.5)(value / (1 + reps / 30)); // the weight that gives this 1RM
-      return { metric: 'e1rm', kgFor5: kgFor(5), kgFor3: kgFor(3) };
-    },
+    plan: (value) => ({ metric: 'e1rm', kgFor5: kgFor(value, 5), kgFor3: kgFor(value, 3) }),
+    // Plates round the planned weight, sometimes to just under the target.
+    doneAt: (value) => Math.min(value, e1rm(kgFor(value, 5), 5), e1rm(kgFor(value, 3), 3)),
     onPathMargin: (expected) => expected * 0.015,
   },
 };

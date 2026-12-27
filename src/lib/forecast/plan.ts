@@ -1,39 +1,65 @@
-// The path to the goal: weekly checkpoints from now, and how a saved goal is tracking against its plan.
-import { deadlineEnd, localDate, WEEK } from './dates.ts';
+// The plan for a goal: the road from its start to its target, cut into weekly targets.
+// A saved goal's road is fixed (its start is saved), so a week's target can be met and ticked off.
+import { deadlineEnd, localDate, WEEK, weekEnd, weekStart } from './dates.ts';
 import { METRICS } from './metrics.ts';
 import { gainCurve } from './trend.ts';
-import type { Checkpoint, GoalInput, Tracking } from './types.ts';
+import type { Checkpoint, GoalInput, Metric, Path, Point, Tracking, WeekTarget } from './types.ts';
 
-/** Where you'd be after `weeks` of `total`, going from `from` to `to` along the slowing curve. */
-const along = (from: number, to: number, weeks: number, total: number) => from + (to - from) * (gainCurve(weeks) / gainCurve(total));
+const MAX_ROWS = 26;
 
-/** Weekly targets from now to the deadline (at most ~26 rows), ending exactly on the target. */
-export function checkpoints(current: number, goal: GoalInput, now: number): Checkpoint[] {
-  const { round, plan } = METRICS[goal.metric];
-  const total = (deadlineEnd(goal.deadline) - now) / WEEK;
-  if (total <= 0 || current >= goal.target) return [];
-  const n = Math.max(1, Math.ceil(total));
-  const step = n > 26 ? Math.ceil(n / 26) : 1;
+/** From where the goal started; for one not saved yet, from today's level. */
+export function pathFor(current: number, goal: GoalInput, now: number): Path {
+  const saved = goal.createdAt != null && goal.baseline != null;
+  return {
+    from: saved ? goal.baseline! : current,
+    start: saved ? goal.createdAt! : now,
+    to: goal.target,
+    end: deadlineEnd(goal.deadline),
+  };
+}
+
+/** The planned level at a moment, along the slowing curve. */
+export function valueAt({ from, start, to, end }: Path, t: number) {
+  if (t >= end || end <= start) return to;
+  return from + (to - from) * (gainCurve((t - start) / WEEK) / gainCurve((end - start) / WEEK));
+}
+
+const isOver = (path: Path, now: number) => now >= path.end || path.from >= path.to;
+
+/** A target for the end of each week from this one on (at most ~26), ending exactly on the goal. */
+export function checkpoints(path: Path, metric: Metric, now: number): Checkpoint[] {
+  if (isOver(path, now)) return [];
+  const { round, plan } = METRICS[metric];
+  const step = Math.max(1, Math.ceil((path.end - now) / WEEK / MAX_ROWS));
   const rows: Checkpoint[] = [];
-  for (let w = step; w <= n; w += step) {
-    const x = Math.min(w, total);
-    const value = along(current, goal.target, x, total);
-    rows.push({ week: w, date: localDate(now + x * WEEK), value: round(value), plan: plan(value) });
-  }
-  if (rows.at(-1)?.value !== round(goal.target)) {
-    rows.push({ week: n, date: goal.deadline.slice(0, 10), value: round(goal.target), plan: plan(goal.target) });
-  }
+  const add = (week: number, t: number) => {
+    const value = valueAt(path, t);
+    rows.push({ week, date: localDate(t), value: round(value), plan: plan(value) });
+  };
+  let week = step;
+  for (; weekEnd(now, week - 1) < path.end; week += step) add(week, weekEnd(now, week - 1));
+  add(week, path.end);
   return rows;
+}
+
+/** This calendar week's target, ticked off by any logged set that meets it. */
+export function weekTarget(path: Path, metric: Metric, sessions: Point[], now: number): WeekTarget | null {
+  if (isOver(path, now)) return null;
+  const { round, plan, doneAt } = METRICS[metric];
+  const value = valueAt(path, weekEnd(now));
+  const needed = doneAt(value) - 1e-9; // Epley sums aren't exact
+  const done = sessions.some((s) => s.t >= weekStart(now) && s.value >= needed);
+  return { value: round(value), plan: plan(value), done };
 }
 
 /** For a saved goal: ahead of, on, or behind the path planned when it was saved? */
 export function tracking(current: number, goal: GoalInput, now: number): Tracking | null {
   if (!goal.createdAt || goal.baseline == null) return null;
-  const total = (deadlineEnd(goal.deadline) - goal.createdAt) / WEEK;
-  const elapsed = (now - goal.createdAt) / WEEK;
-  if (total <= 0 || elapsed < 0.5) return null;
+  const path = pathFor(current, goal, now);
+  const elapsed = (now - path.start) / WEEK;
+  if (path.end <= path.start || elapsed < 0.5) return null;
   const { round, onPathMargin } = METRICS[goal.metric];
-  const expected = along(goal.baseline, goal.target, Math.min(elapsed, total), total);
+  const expected = valueAt(path, now);
   const margin = onPathMargin(expected);
   const status = current >= expected + margin ? 'ahead' : current <= expected - margin ? 'behind' : 'on-path';
   return { expected: round(expected), status, weeksIn: Math.floor(elapsed) };

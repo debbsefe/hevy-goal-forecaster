@@ -23,8 +23,7 @@ export function sessionValues(sets: HistorySet[], metric: Metric): Point[] {
 export function weeklyBests(sessions: Point[], now: number): WeekPoint[] {
   const weeks = new Map<number, number>();
   for (const s of sessions) {
-    const k = Math.floor((now - s.t) / WEEK);
-    if (k < 0) continue;
+    const k = Math.max(0, Math.floor((now - s.t) / WEEK)); // sessions sit at noon, so today's can be "later"
     weeks.set(k, Math.max(weeks.get(k) ?? -Infinity, s.value));
   }
   return [...weeks.entries()].map(([k, value]) => ({ x: -k, value })).sort((a, b) => a.x - b.x);

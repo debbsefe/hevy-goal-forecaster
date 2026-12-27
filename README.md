@@ -7,7 +7,7 @@ The app reads your Hevy history and tells you:
 - **whether you'll make it**: on track, stretch, unlikely or stalled, with a realistic date,
 - **what to hit each week** until the deadline, with a simple progression for each week.
 
-Save a goal and come back after a few workouts: it shows whether you're ahead of, on or behind plan.
+Save your goals and the home page shows this week's targets, what your last workout changed and which goals need a decision.
 
 Built on the [Hevy API](https://developers.hevy.com) as a starting point for [Hevy Labs](https://www.hevyapp.com/labs/).
 
@@ -83,7 +83,8 @@ On the free plan the server sleeps after ~15 idle minutes: the next visit takes 
    about ⅔ of the straight-line gain after 6 months, ½ after a year.
 4. **Verdict.** Projection ≥ target → on track; covers ≥ 70% of the gap → stretch; otherwise unlikely.
    A flat or falling trend → stalled.
-5. **Checkpoints.** Weekly targets from today's level to the target, along the same curve.
+5. **Weekly targets.** From your level when you set the goal to the target, along the same curve. They stay put
+   until you change the goal, and tick off once a set logged that week (Monday to Sunday) meets them.
 
 ## Layout
 
@@ -109,13 +110,18 @@ server/                          layered: routes -> services -> integrations; se
   integrations/hevy/provider.ts  WorkoutProvider for Hevy: endpoints, paging, Hevy shapes -> our types
   integrations/hevy/types.ts     shapes of Hevy's responses and the Hevy config
 
-src/App.tsx            picks the page: connect screen or goal page
-src/pages/             GoalPage: form, saved goals, result
-src/hooks/             useAccount (who's signed in), useForecast (run a goal), useSavedGoals
-src/lib/forecast/      forecast logic, pure and tested: forecast, history, trend, plan, metrics (per-measure rules), dates
-shared/api.ts          types for what the API sends; used by server and client
+src/App.tsx            connect screen, or the signed-in app
+src/pages/             SignedIn (goals, their progress, dialogs) shows one of HomePage, GoalsPage, GoalPage, SettingsPage
+src/components/        UI pieces: navigation, goal dialogs, exercise picker, weekly targets, chart (SVG), plan
+src/components/ui/     shadcn/ui components, copied in with `npx shadcn add <name>`
+src/hooks/             account, address, saved goals, exercise histories, and the forecasts made from them
+src/lib/forecast/      forecast logic, pure and tested: forecast, history, trend, plan, suggest, metrics (per-measure rules), dates
+src/lib/goals.ts       what a goal is: starting, changing and reading saved ones
+src/lib/progress.ts    questions across all goals: which are active, reached or need a decision
+src/lib/suggestions.ts first goals to offer, from what you train most
+src/lib/routes.ts      each page's address (#/, #/goals, #/goals/<id>, #/settings)
 src/lib/copy.ts        the words for forecast notes, plans and errors
-src/lib/goals.ts       what counts as "the same goal"
-src/components/        UI pieces: exercise picker, verdict, stats, chart (SVG), checkpoints, saved goals, connect
-test/                  node:test tests: forecast, goals, sessions, OAuth flow against a fake Hevy
+src/styles.css         Tailwind and the theme: colours for light and dark
+shared/api.ts          types for what the API sends; used by server and client
+test/                  node:test tests: forecast, plan, goals, progress, sessions, OAuth flow against a fake Hevy
 ```

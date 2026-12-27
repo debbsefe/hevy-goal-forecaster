@@ -1,6 +1,7 @@
 import { useEffect, useId, useMemo, useRef, useState } from 'react';
 import type { ExerciseSummary } from '../../shared/api.ts';
 import { searchExercises } from '../lib/exerciseSearch.ts';
+import { Input } from './ui/input.tsx';
 
 const MAX_SHOWN = 60; // a few hundred rows would be slow to scan; typing narrows it down
 
@@ -62,20 +63,20 @@ export default function ExercisePicker({ exercises, value, onPick }: {
       id={`${id}-${i}`}
       role="option"
       aria-selected={i === active}
-      className={i === active ? 'active' : undefined}
+      className={`flex cursor-pointer items-baseline justify-between gap-3 rounded-md px-3 py-2 text-sm ${i === active ? 'bg-accent' : ''}`}
       onMouseDown={(ev) => { ev.preventDefault(); pick(e); }}
       onMouseEnter={() => setActive(i)}
     >
       <span>{e.title}</span>
-      <small>{detail(e)}</small>
+      <small className="text-right text-xs text-muted-foreground">{detail(e)}</small>
     </li>
   );
 
   const placeholder = !exercises ? 'Loading exercises…' : selected ? selected.title : 'Search exercises, e.g. "bench" or "pull up"';
 
   return (
-    <div className="picker">
-      <input
+    <div className="relative">
+      <Input
         ref={input}
         role="combobox"
         aria-expanded={open}
@@ -84,7 +85,7 @@ export default function ExercisePicker({ exercises, value, onPick }: {
         aria-label="Exercise"
         disabled={!exercises}
         placeholder={placeholder}
-        className={selected && !query ? 'has-value' : undefined}
+        className={selected && !query ? 'placeholder:text-foreground' : undefined}
         value={query}
         onChange={(ev) => { setQuery(ev.target.value); setActive(0); setOpen(true); }}
         onFocus={() => setOpen(true)}
@@ -92,7 +93,7 @@ export default function ExercisePicker({ exercises, value, onPick }: {
         onKeyDown={onKeyDown}
       />
       {/* Keeps the form's "required" check: the visible box holds the search text, not the choice. */}
-      <input className="picker-value" tabIndex={-1} aria-hidden="true" required value={value} onChange={() => {}}
+      <input className="pointer-events-none absolute bottom-0 left-0 size-px opacity-0" tabIndex={-1} aria-hidden="true" required value={value} onChange={() => {}}
         onInvalid={(ev) => {
           // Show "pick an exercise" on the visible box, not on this hidden one.
           ev.preventDefault();
@@ -101,13 +102,13 @@ export default function ExercisePicker({ exercises, value, onPick }: {
           input.current?.focus();
         }} />
       {open && exercises && (
-        <ul className="picker-list" id={`${id}-list`} role="listbox">
-          {recent.length > 0 && <li className="picker-group" role="presentation">Recently done</li>}
+        <ul className="absolute inset-x-0 top-full z-10 mt-1 max-h-64 overflow-y-auto rounded-lg border bg-popover p-1 text-popover-foreground shadow-lg" id={`${id}-list`} role="listbox">
+          {recent.length > 0 && <li className="px-3 pt-2 pb-1 text-xs text-muted-foreground" role="presentation">Recently done</li>}
           {recent.map((e, i) => option(e, i))}
-          {rest.length > 0 && <li className="picker-group" role="presentation">{recent.length ? 'All exercises' : 'Exercises'}</li>}
+          {rest.length > 0 && <li className="px-3 pt-2 pb-1 text-xs text-muted-foreground" role="presentation">{recent.length ? 'All exercises' : 'Exercises'}</li>}
           {rest.map((e, i) => option(e, recent.length + i))}
-          {shown.length === 0 && <li className="picker-empty" role="presentation">No exercise matches “{query}”</li>}
-          {hidden > 0 && <li className="picker-empty" role="presentation">{hidden} more: keep typing to narrow down</li>}
+          {shown.length === 0 && <li className="px-3 py-2 text-sm text-muted-foreground" role="presentation">No exercise matches “{query}”</li>}
+          {hidden > 0 && <li className="px-3 py-2 text-sm text-muted-foreground" role="presentation">{hidden} more: keep typing to narrow down</li>}
         </ul>
       )}
     </div>

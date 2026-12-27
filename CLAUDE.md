@@ -32,6 +32,8 @@ Before calling work done: typecheck clean, tests pass, build works. Say plainly 
 - **Few Hevy calls.** Hevy allows 1,000 requests per 5 minutes per IP. Workouts sync once, then only changes (`/v1/workouts/events`); the exercise library is cached for hours. Don't add per-request Hevy calls.
 - **Forecast is plain code** (`src/lib/forecast/`): pure functions that return numbers and codes. Anything that differs per measure goes in `metrics.ts`, not in `if (metric === …)` checks. No AI calls at runtime; AI may only help generate reviewed, committed data (e.g. the exercise relatedness table).
 - **Wording** lives in `src/lib/copy.ts` (forecast notes, plans, errors); the provider name in `shared/provider.ts`.
+- **UI** is Tailwind plus shadcn/ui components in `src/components/ui` (add with `npx shadcn add <name>`; only those files use the `@/` alias). Colours are variables in `src/styles.css`, for light and dark. New and changed goals open in a dialog, not a page; removing one asks first.
+- **Saved goals keep their weekly plan** from the day they were set (`createdAt`, `baseline`); changing a goal starts a new one.
 - **Secrets** stay in `.env` (git-ignored) or the host's dashboard. Never print or commit them.
 
 ## Deploy
