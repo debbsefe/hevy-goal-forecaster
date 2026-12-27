@@ -32,7 +32,7 @@ const cfg: AppConfig = {
 };
 
 // ---------- static files ----------
-const TYPES: Record<string, string> = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.css': 'text/css', '.svg': 'image/svg+xml', '.ico': 'image/x-icon' };
+const TYPES: Record<string, string> = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.css': 'text/css', '.svg': 'image/svg+xml', '.ico': 'image/x-icon', '.webp': 'image/webp', '.woff2': 'font/woff2' };
 const sendText = (res: ServerResponse, status: number, body: string | Buffer, type = 'text/plain') => { res.writeHead(status, { 'content-type': type }); res.end(body); };
 
 // In dev, Vite serves the React app (with hot reload) as middleware on the same port.

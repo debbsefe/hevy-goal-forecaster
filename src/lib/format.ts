@@ -1,6 +1,7 @@
 import { METRICS, type Metric } from './forecast/index.ts';
 
-export const fmt = (value: number, metric: Metric) => `${value} ${METRICS[metric].unit}`;
+/** The space doesn't break, so a number never ends up on a different line from its unit. */
+export const fmt = (value: number, metric: Metric) => `${value}\u00a0${METRICS[metric].unit}`;
 
 /** 16 Mar 2027; the year is left out when it's this year. */
 export const niceDate = (iso: string) => {

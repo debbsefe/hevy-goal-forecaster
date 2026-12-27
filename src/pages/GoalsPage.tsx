@@ -5,6 +5,7 @@ import { fmt, niceDate } from '../lib/format.ts';
 import { links } from '../lib/routes.ts';
 import FirstGoal from '../components/FirstGoal.tsx';
 import GoalCard from '../components/GoalCard.tsx';
+import PageHeader from '../components/PageHeader.tsx';
 import Panel from '../components/Panel.tsx';
 import { Button } from '../components/ui/button.tsx';
 import type { PageProps } from './props.ts';
@@ -16,10 +17,7 @@ export default function GoalsPage({ account, progress, actions }: PageProps) {
   if (!progress.length) return <FirstGoal account={account} actions={actions} />;
   return (
     <>
-      <div className="flex items-baseline justify-between gap-4 pb-2">
-        <h1 className="text-3xl font-semibold tracking-tight">Goals</h1>
-        <span className="text-sm text-muted-foreground">{active.length} active, {reached.length} reached</span>
-      </div>
+      <PageHeader title="Goals" sub={`${active.length} active, ${reached.length} reached`} />
       <div className="grid gap-4 md:grid-cols-2">{active.map((p) => <GoalCard key={p.goal.id} {...p} />)}</div>
       {reached.length > 0 && (
         <Panel title="Reached">

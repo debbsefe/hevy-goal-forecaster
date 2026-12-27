@@ -41,7 +41,8 @@ export default function GoalDialog({ open: { prefill, editing }, account, goals,
   return (
     <Dialog open onOpenChange={(open) => !open && onClose()}>
       <DialogContent
-        className="max-h-[calc(100dvh-2rem)] overflow-y-auto sm:max-w-md"
+        // While the exercise list is open it may hang below the dialog rather than be cut off, given enough height.
+        className="max-h-[calc(100dvh-2rem)] overflow-y-auto sm:max-w-md [@media(min-height:700px)]:has-[[role=combobox][aria-expanded=true]]:overflow-visible"
         // Escape closes the exercise list first, then the dialog.
         onEscapeKeyDown={(e) => { if (document.querySelector('[role=combobox][aria-expanded=true]')) e.preventDefault(); }}
         // With an exercise already chosen, don't open its list straight away.

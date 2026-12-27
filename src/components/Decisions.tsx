@@ -1,24 +1,23 @@
 import type { LoadedGoal } from '../lib/progress.ts';
-import { fmt, niceDate } from '../lib/format.ts';
+import { decisionText } from '../lib/copy.ts';
 import { links } from '../lib/routes.ts';
-import type { GoalActions } from '../pages/props.ts';
-import GoalOptions from './GoalOptions.tsx';
+import GoalRow, { MAX_ROWS } from './GoalRow.tsx';
 import Panel from './Panel.tsx';
 import StatusPill from './StatusPill.tsx';
+import { Button } from './ui/button.tsx';
 
-/** Goals that won't be reached as they are. */
-export default function Decisions({ goals, actions }: { goals: LoadedGoal[]; actions: GoalActions }) {
-  return goals.map((item) => {
-    const { goal, result: r } = item;
-    return (
-      <Panel key={goal.id} title={<a className="hover:underline" href={links.goal(goal)}>{goal.title}</a>} aside={<StatusPill verdict={r.verdict} tracked />}>
-        <p className="text-sm text-muted-foreground">
-          {r.verdict === 'missed' ? `The date passed with you at ${fmt(r.current, goal.metric)} of ${fmt(goal.target, goal.metric)}.`
-            : r.verdict === 'stalled' ? `No progress in the last 8 weeks, so ${fmt(goal.target, goal.metric)} isn’t in reach yet.`
-            : `At your pace you’ll reach ${fmt(r.projected, goal.metric)} by ${niceDate(goal.deadline)}, not ${fmt(goal.target, goal.metric)}.`}
-        </p>
-        <GoalOptions item={item} onChange={actions.changeGoal} onEdit={() => actions.editGoal(goal)} />
-      </Panel>
-    );
-  });
+/** Goals that won't be reached as they are. Each opens its goal, where it can be changed. */
+export default function Decisions({ goals }: { goals: LoadedGoal[] }) {
+  return (
+    <Panel title="Needs a decision" aside={goals.length > MAX_ROWS
+      ? <Button asChild variant="ghost" size="sm" className="-my-1 -mr-3"><a href={links.goals}>View all {goals.length}</a></Button>
+      : goals.length > 0 && <span className="text-sm text-muted-foreground">{goals.length} {goals.length === 1 ? 'goal' : 'goals'}</span>}>
+      {goals.length === 0 && <p className="text-sm text-muted-foreground">Nothing right now. Your goals are fine as they are.</p>}
+      <ul className="-my-1 grid gap-1">
+        {goals.slice(0, MAX_ROWS).map(({ goal, result }) => (
+          <GoalRow key={goal.id} goal={goal} detail={decisionText(goal, result)}><StatusPill verdict={result.verdict} tracked /></GoalRow>
+        ))}
+      </ul>
+    </Panel>
+  );
 }

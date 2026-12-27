@@ -8,6 +8,7 @@ export interface GoalActions {
   newGoal: (prefill?: Partial<Draft>) => void;
   editGoal: (goal: SavedGoal) => void;
   changeGoal: (change: ChangeGoal) => void;
+  chooseCover: (goal: SavedGoal) => void;
   removeGoal: (goal: SavedGoal) => void;
 }
 

@@ -36,6 +36,13 @@ export function chartHeadline(goal: GoalInput, r: Forecast): string {
   }
 }
 
+/** Why a goal needs a decision, in a few words. */
+export function decisionText(goal: GoalInput, r: Forecast): string {
+  if (r.verdict === 'missed') return `Date passed at ${fmt(r.current, goal.metric)} of ${fmt(goal.target, goal.metric)}`;
+  if (r.verdict === 'stalled') return 'No progress in 8 weeks';
+  return `Heading for ${fmt(r.projected, goal.metric)}, not ${fmt(goal.target, goal.metric)}`;
+}
+
 export function noteText(n: Note): string {
   switch (n.kind) {
     case 'little-data':

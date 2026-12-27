@@ -4,6 +4,7 @@ import { fmt, niceDate } from '../lib/format.ts';
 import { toDraft } from '../lib/goals.ts';
 import { PROVIDER } from '../../shared/provider.ts';
 import type { PageProps } from '../pages/props.ts';
+import Cover from './Cover.tsx';
 import { Skeleton } from './ui/skeleton.tsx';
 
 const CHOICE = 'flex w-full items-center gap-3 rounded-xl border bg-card p-4 text-left outline-none hover:border-foreground/40 focus-visible:ring-2 focus-visible:ring-ring';
@@ -20,10 +21,11 @@ export default function FirstGoal({ account, actions }: Pick<PageProps, 'account
         </p>
       </div>
       <ul className="grid gap-3">
-        {!suggestions && [0, 1, 2].map((i) => <li key={i}><Skeleton className="h-19 rounded-xl" /></li>)}
+        {!suggestions && [0, 1, 2].map((i) => <li key={i}><Skeleton className="h-22 rounded-xl" /></li>)}
         {suggestions?.map((g) => (
           <li key={g.exerciseId}>
             <button className={CHOICE} onClick={() => actions.newGoal(toDraft(g))}>
+              <Cover title={g.title} className="h-14 w-20 rounded-lg" />
               <span className="flex-1">
                 <span className="block font-medium">{g.title}</span>
                 <span className="block text-sm text-muted-foreground">{fmt(g.target, g.metric)} by {niceDate(g.deadline)}</span>

@@ -88,7 +88,7 @@ export default function ExercisePicker({ exercises, value, onPick }: {
         className={selected && !query ? 'placeholder:text-foreground' : undefined}
         value={query}
         onChange={(ev) => { setQuery(ev.target.value); setActive(0); setOpen(true); }}
-        onFocus={() => setOpen(true)}
+        onClick={() => setOpen(true)} // not on focus: the dialog focuses this box when it opens
         onBlur={dismiss}
         onKeyDown={onKeyDown}
       />

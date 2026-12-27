@@ -116,11 +116,13 @@ src/components/        UI pieces: navigation, goal dialogs, exercise picker, wee
 src/components/ui/     shadcn/ui components, copied in with `npx shadcn add <name>`
 src/hooks/             account, address, saved goals, exercise histories, and the forecasts made from them
 src/lib/forecast/      forecast logic, pure and tested: forecast, history, trend, plan, suggest, metrics (per-measure rules), dates
+src/lib/covers.ts      the picture on a goal: ours, picked by exercise, or the user's photo (kept in the browser)
 src/lib/goals.ts       what a goal is: starting, changing and reading saved ones
 src/lib/progress.ts    questions across all goals: which are active, reached or need a decision
 src/lib/suggestions.ts first goals to offer, from what you train most
 src/lib/routes.ts      each page's address (#/, #/goals, #/goals/<id>, #/settings)
 src/lib/copy.ts        the words for forecast notes, plans and errors
+src/assets/covers/     goal pictures, rendered for this app
 src/styles.css         Tailwind and the theme: colours for light and dark
 shared/api.ts          types for what the API sends; used by server and client
 test/                  node:test tests: forecast, plan, goals, progress, sessions, OAuth flow against a fake Hevy

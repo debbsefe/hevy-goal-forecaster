@@ -22,6 +22,12 @@ export const reachedGoals = (all: GoalProgress[]) =>
 
 export const reachedDate = ({ goal, result }: GoalProgress) => goal.reachedOn ?? result?.reachedOn ?? '';
 
+/** How much of the way from the level a goal started at to its target `level` is, 0 to 1. */
+export function shareOfGoal({ baseline, target }: Pick<SavedGoal, 'baseline' | 'target'>, level: number) {
+  if (level >= target) return 1;
+  return Math.max(0, (level - baseline) / (target - baseline)); // level < target, so a start at or past it gives 0
+}
+
 /** Off pace, or out of time. A stretch goal is left alone for its first week: it was meant to be hard. */
 export const needsDecision = ({ result: r }: LoadedGoal) =>
   r.verdict === 'unlikely' || r.verdict === 'stalled' || r.verdict === 'missed' ||

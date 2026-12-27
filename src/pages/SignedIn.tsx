@@ -8,6 +8,7 @@ import type { SavedGoal } from '../lib/goals.ts';
 import { links } from '../lib/routes.ts';
 import AppShell from '../components/AppShell.tsx';
 import ChangeGoalDialog, { type ChangeGoal } from '../components/ChangeGoalDialog.tsx';
+import CoverDialog from '../components/CoverDialog.tsx';
 import GoalDialog, { type OpenGoal } from '../components/GoalDialog.tsx';
 import RemoveGoalDialog from '../components/RemoveGoalDialog.tsx';
 import Notice from '../components/Notice.tsx';
@@ -25,12 +26,14 @@ export default function SignedIn({ account }: { account: Account }) {
   const progress = useGoalProgress(saved, account.signOut);
   const [dialog, setDialog] = useState<OpenGoal | null>(null);
   const [removing, setRemoving] = useState<SavedGoal | null>(null);
+  const [coverFor, setCoverFor] = useState<SavedGoal | null>(null);
   const [change, setChange] = useState<ChangeGoal | null>(null);
 
   const actions: GoalActions = useMemo(() => ({
     newGoal: (prefill) => setDialog({ prefill }),
     editGoal: (editing) => setDialog({ editing }),
     changeGoal: setChange,
+    chooseCover: setCoverFor,
     removeGoal: setRemoving,
   }), []);
 
@@ -41,9 +44,19 @@ export default function SignedIn({ account }: { account: Account }) {
     toast(`${goal.title} goal removed`, { action: { label: 'Undo', onClick: () => put(goal) } });
   }
 
+  function setCover(goal: SavedGoal, cover: string) {
+    try {
+      put({ ...goal, cover });
+      setCoverFor(null);
+    } catch {
+      toast('No room left in this browser for that photo. Pick one of ours, or remove an old goal first.');
+    }
+  }
+
   function saveGoal(goal: SavedGoal, replaced: SavedGoal | null) {
     const before = goals.find((g) => g.id === goal.id);
-    put(goal, replaced?.id);
+    const cover = before?.cover ?? replaced?.cover; // changing a goal starts it again, but keeps its picture
+    put(cover ? { ...goal, cover } : goal, replaced?.id);
     setDialog(null);
     setChange(null);
     window.location.hash = links.goal(goal);
@@ -58,7 +71,7 @@ export default function SignedIn({ account }: { account: Account }) {
 
   const props = { account, progress, actions };
   return (
-    <AppShell route={route} onNewGoal={() => actions.newGoal()}>
+    <AppShell route={route} user={account.status?.user ?? null} onNewGoal={() => actions.newGoal()}>
       {account.error && <Notice tone="bad">{account.error}</Notice>}
       {route.page === 'home' && <HomePage {...props} />}
       {route.page === 'goals' && <GoalsPage {...props} />}
@@ -66,6 +79,7 @@ export default function SignedIn({ account }: { account: Account }) {
       {route.page === 'settings' && <SettingsPage account={account} saved={saved} />}
       {dialog && <GoalDialog open={dialog} account={account} goals={goals} onSave={saveGoal} onClose={() => setDialog(null)} />}
       {change && <ChangeGoalDialog change={change} onConfirm={(goal) => saveGoal(goal, null)} onClose={() => setChange(null)} />}
+      {coverFor && <CoverDialog goal={coverFor} onPick={(cover) => setCover(coverFor, cover)} onClose={() => setCoverFor(null)} />}
       {removing && <RemoveGoalDialog goal={removing} onConfirm={() => removeGoal(removing)} onClose={() => setRemoving(null)} />}
       <Toaster position="bottom-right" mobileOffset={{ bottom: 88 }} toastOptions={{
         style: { background: 'var(--popover)', color: 'var(--popover-foreground)', borderColor: 'var(--border)', fontFamily: 'inherit' },

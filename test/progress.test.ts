@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import type { HistorySet } from '../shared/api.ts';
 import { DAY, forecast, localDate, WEEK } from '../src/lib/forecast/index.ts';
 import { startGoal, type SavedGoal } from '../src/lib/goals.ts';
-import { activeGoals, lastWorkout, needsDecision, reachedGoals, type LoadedGoal } from '../src/lib/progress.ts';
+import { activeGoals, lastWorkout, needsDecision, reachedGoals, type LoadedGoal, shareOfGoal } from '../src/lib/progress.ts';
 
 const NOW = new Date(2026, 11, 24, 12).getTime();
 const set = (daysAgo: number, reps: number): HistorySet =>
@@ -42,4 +42,12 @@ test('the last workout lists the goals trained that day, once per exercise', () 
   assert.equal(last?.date, localDate(NOW - DAY));
   assert.deepEqual(last?.items.map((i) => i.goal.title), ['squat']);
   assert.equal(lastWorkout([]), null);
+});
+
+test('a goal\'s share is measured from where it started, not from zero', () => {
+  const goal = { baseline: 120, target: 140 };
+  assert.equal(shareOfGoal(goal, 125), 0.25);
+  assert.equal(shareOfGoal(goal, 115), 0); // below the start
+  assert.equal(shareOfGoal(goal, 150), 1);
+  assert.equal(shareOfGoal({ baseline: 140, target: 140 }, 130), 0); // started at the target, then dropped
 });

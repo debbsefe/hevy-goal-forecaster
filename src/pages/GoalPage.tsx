@@ -1,7 +1,8 @@
-import { ArrowLeft, Pencil, Trash2 } from 'lucide-react';
+import { ArrowLeft, Image as ImageIcon, Pencil, Trash2 } from 'lucide-react';
 import { isLoaded, reachedDate, type LoadedGoal } from '../lib/progress.ts';
 import { fmt, niceDate } from '../lib/format.ts';
 import { links } from '../lib/routes.ts';
+import Cover from '../components/Cover.tsx';
 import GoalOptions from '../components/GoalOptions.tsx';
 import Notice from '../components/Notice.tsx';
 import Panel from '../components/Panel.tsx';
@@ -22,19 +23,20 @@ export default function GoalPage({ progress, actions, id }: PageProps & { id: st
   const { goal, result, error, loading } = item;
   return (
     <>
-      {back}
-      <div className="flex flex-wrap items-center justify-between gap-3 pb-2">
-        <div className="grid gap-1">
-          <div className="flex flex-wrap items-center gap-3">
-            <h1 className="text-3xl font-semibold tracking-tight">{goal.title}</h1>
-            {result && <StatusPill verdict={result.verdict} tracked />}
-          </div>
-          <p className="text-muted-foreground">{fmt(goal.target, goal.metric)} by {niceDate(goal.deadline)}</p>
-        </div>
-        <div className="-ml-3 flex gap-1 sm:ml-0">
+      <div className="flex items-center justify-between gap-3">
+        {back}
+        <div className="-mr-3 flex gap-1">
           {!goal.reachedOn && <Button variant="ghost" onClick={() => actions.editGoal(goal)}><Pencil aria-hidden="true" />Change</Button>}
           <Button variant="ghost" onClick={() => actions.removeGoal(goal)}><Trash2 aria-hidden="true" />Remove</Button>
         </div>
+      </div>
+      <div className="relative isolate flex min-h-60 flex-col justify-end overflow-hidden rounded-xl p-5 text-white sm:min-h-72 sm:p-6">
+        <Cover title={goal.title} cover={goal.cover} className="absolute inset-0 -z-20 size-full" />
+        <span className="absolute inset-0 -z-10 bg-linear-to-t from-black/85 via-black/25 to-transparent" aria-hidden="true" />
+        <Button variant="secondary" size="sm" className="absolute top-4 right-4" onClick={() => actions.chooseCover(goal)}><ImageIcon aria-hidden="true" />Change photo</Button>
+        {result && <span className="mb-2 flex w-fit rounded-full bg-card"><StatusPill verdict={result.verdict} tracked /></span>}
+        <h1 className="text-3xl font-semibold tracking-tight">{goal.title}</h1>
+        <p className="text-white/85">{fmt(goal.target, goal.metric)} by {niceDate(goal.deadline)}</p>
       </div>
       {loading && <><Skeleton className="h-28" /><Skeleton className="h-80" /></>}
       {error && <Notice tone="bad">{error}</Notice>}
@@ -51,12 +53,12 @@ function Details({ item, actions }: { item: LoadedGoal; actions: GoalActions }) 
       {result.verdict === 'achieved' && <Notice tone="good">You reached this goal on {niceDate(reachedDate(item))}.</Notice>}
       <Tiles goal={goal} result={result} />
       <ProgressChart goal={goal} result={result} />
-      <PlanPanel goal={goal} result={result} />
       {offTrack && (
-        <Panel title={result.verdict === 'missed' ? 'Give it a new date' : 'Or change the goal'}>
+        <Panel title={result.verdict === 'missed' ? 'Give it a new date' : 'Change the goal to fit your pace'}>
           <GoalOptions item={item} onChange={actions.changeGoal} onEdit={() => actions.editGoal(goal)} />
         </Panel>
       )}
+      <PlanPanel goal={goal} result={result} />
     </>
   );
 }

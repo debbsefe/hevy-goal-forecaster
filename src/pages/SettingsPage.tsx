@@ -7,6 +7,7 @@ import { readTheme, setTheme, type Theme } from '../lib/theme.ts';
 import { PROVIDER } from '../../shared/provider.ts';
 import type { Account } from '../hooks/useAccount.ts';
 import type { SavedGoals } from '../hooks/useSavedGoals.ts';
+import PageHeader from '../components/PageHeader.tsx';
 import Panel from '../components/Panel.tsx';
 import { Button } from '../components/ui/button.tsx';
 import { ToggleGroup, ToggleGroupItem } from '../components/ui/toggle-group.tsx';
@@ -52,7 +53,7 @@ export default function SettingsPage({ account, saved }: { account: Account; sav
 
   return (
     <>
-      <h1 className="pb-2 text-3xl font-semibold tracking-tight">Settings</h1>
+      <PageHeader title="Settings" />
       <Panel title="Account and preferences">
         <div className="divide-y">
           <Row title={`${PROVIDER} account`} detail={`${username ? `Connected as ${username}` : 'Connected'}. Workouts are only read, never changed.`}>

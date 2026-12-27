@@ -3,6 +3,7 @@
 // - goalKey: exercise + measure. There is one active goal per key; a new one replaces it.
 //   Reached goals stay as a record.
 // - sameGoal: key + target + deadline. Saving the same goal again changes nothing.
+import { isCover } from './covers.ts';
 import { localDate, WEEK, type Metric } from './forecast/index.ts';
 
 export interface Goal {
@@ -20,6 +21,8 @@ export interface SavedGoal extends Goal {
   baseline: number;
   /** YYYY-MM-DD, once the target has been hit. */
   reachedOn?: string;
+  /** The picture chosen for it (see covers.ts); without one it gets a picture that suits the exercise. */
+  cover?: string;
 }
 
 /** What the form edits: target is still text while typing. */
@@ -53,7 +56,7 @@ export function readSavedGoals(data: unknown): SavedGoal[] {
   if (!Array.isArray(data)) return [];
   return data.flatMap((g): SavedGoal[] => {
     if (!g || typeof g !== 'object') return [];
-    const { id, exerciseId, metric, target, deadline, title, createdAt, baseline, reachedOn } = g as Record<string, unknown>;
+    const { id, exerciseId, metric, target, deadline, title, createdAt, baseline, reachedOn, cover } = g as Record<string, unknown>;
     if (typeof exerciseId !== 'string' || typeof title !== 'string' || (metric !== 'reps' && metric !== 'e1rm')) return [];
     if (typeof target !== 'number' || !(target > 0) || typeof deadline !== 'string' || !DATE.test(deadline)) return [];
     if (typeof createdAt !== 'number' || !Number.isFinite(createdAt) || typeof baseline !== 'number' || !Number.isFinite(baseline)) return [];
@@ -61,6 +64,7 @@ export function readSavedGoals(data: unknown): SavedGoal[] {
       id: typeof id === 'string' && id ? id : `${exerciseId}:${metric}:${createdAt}`, // goals saved before ids existed
       exerciseId, metric, target, deadline, title, createdAt, baseline,
       ...(typeof reachedOn === 'string' && DATE.test(reachedOn) ? { reachedOn } : {}),
+      ...(isCover(cover) ? { cover } : {}),
     }];
   });
 }
