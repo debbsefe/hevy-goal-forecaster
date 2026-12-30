@@ -66,7 +66,7 @@ export function estimateFrom(
 
 /**
  * An estimate on the user's own number. The pace is that of the first of `alike` that has been going up
- * lately, in proportion to the level; otherwise a typical one.
+ * lately, for the same gain in strength; otherwise a typical one.
  */
 export function estimateFromLevel(
   level: number,
@@ -74,10 +74,11 @@ export function estimateFromLevel(
   alike: { title: string; sets: HistorySet[] }[],
   { now = Date.now() }: { now?: number } = {},
 ): Estimate {
+  const { strength, typicalRate } = METRICS[metric];
   for (const { title, sets } of alike) {
     const own = levelFrom(sets, metric, now);
-    if (!own?.fit || own.rate <= 0 || own.current <= 0 || level <= 0) continue;
-    return { typed: true, from: title, level, rate: (own.rate / own.current) * level };
+    if (!own?.fit || own.rate <= 0 || own.current <= 0) continue;
+    return { typed: true, from: title, level, rate: (own.rate / strength(own.current)) * strength(level) };
   }
-  return { typed: true, level, rate: METRICS[metric].typicalRate(level) };
+  return { typed: true, level, rate: typicalRate(level) };
 }

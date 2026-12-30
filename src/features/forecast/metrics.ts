@@ -26,6 +26,8 @@ export interface MetricRules {
   doneAt: (value: number) => number;
   /** How far from the planned path still counts as on plan. */
   onPathMargin: (expected: number) => number;
+  /** What grows in step with strength: +1% is the same gain for anyone, at any level. */
+  strength: (value: number) => number;
   /** The most an estimate from a related exercise may claim. */
   maxEstimate: number;
 }
@@ -46,6 +48,7 @@ export const METRICS: Record<Metric, MetricRules> = {
     },
     doneAt: Math.round,
     onPathMargin: () => 1,
+    strength: (reps) => 30 + reps, // Epley: the 1RM is load × (30 + reps) / 30
     maxEstimate: 50, // Epley turned around gives absurd rep counts for light exercises
   },
   e1rm: {
@@ -59,6 +62,7 @@ export const METRICS: Record<Metric, MetricRules> = {
     // Plates round the planned weight, sometimes to just under the target.
     doneAt: (value) => Math.min(value, e1rm(kgFor(value, 5), 5), e1rm(kgFor(value, 3), 3)),
     onPathMargin: (expected) => expected * 0.015,
+    strength: (kg) => kg,
     maxEstimate: Infinity,
   },
 };
