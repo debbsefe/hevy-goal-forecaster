@@ -2,8 +2,8 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import type { HistorySet } from '../shared/api.ts';
 import { DAY, forecast, localDate, WEEK } from '../src/features/forecast/index.ts';
-import { startGoal, type SavedGoal } from '../src/features/goals/goals.ts';
-import { activeGoals, lastWorkout, needsDecision, reachedGoals, type LoadedGoal, shareOfGoal } from '../src/features/goals/progress.ts';
+import { startGoal, type SavedGoal } from '../src/features/goals/model/goals.ts';
+import { activeGoals, lastWorkout, needsDecision, reachedGoals, type LoadedGoal, shareOfGoal } from '../src/features/goals/model/progress.ts';
 
 const NOW = new Date(2026, 11, 24, 12).getTime();
 const set = (daysAgo: number, reps: number): HistorySet =>

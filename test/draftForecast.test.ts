@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import type { ExerciseSummary, HistorySet } from '../shared/api.ts';
-import { draftForecast, relatedIds, type History } from '../src/features/goals/draftForecast.ts';
+import { draftForecast, relatedIds, type History } from '../src/features/goals/model/draftForecast.ts';
 import { DAY, localDate, WEEK, type Estimate } from '../src/features/forecast/index.ts';
 import { RELATIONS } from '../src/features/forecast/estimate/relations.ts';
 

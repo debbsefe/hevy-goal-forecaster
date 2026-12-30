@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { mergeExercises } from '../server/services/exercises.ts';
-import { searchExercises } from '../src/features/goals/exerciseSearch.ts';
+import { searchExercises } from '../src/features/goals/model/exerciseSearch.ts';
 import type { ExerciseTemplate, Workout } from '../server/services/provider.ts';
 
 const tpl = (id: string, title: string, type: string, extra: Partial<ExerciseTemplate> = {}): ExerciseTemplate =>

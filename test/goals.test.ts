@@ -2,7 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
   activeGoalFor, goalKey, mergeImported, putGoals, readSavedGoals, restoreGoals, sameGoal, startGoal, type Goal, type SavedGoal,
-} from '../src/features/goals/goals.ts';
+} from '../src/features/goals/model/goals.ts';
 
 const g: Goal = { exerciseId: 'T1', metric: 'reps', target: 50, deadline: '2027-02-13' };
 

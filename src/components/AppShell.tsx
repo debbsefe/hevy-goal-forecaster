@@ -2,7 +2,7 @@ import type { ReactNode } from 'react';
 import { House, Plus, Settings, Target } from 'lucide-react';
 import type { User } from '../../shared/api.ts';
 import { links, type Route } from '../lib/routes.ts';
-import Avatar from '../features/account/Avatar.tsx';
+import Avatar from '../features/account/components/Avatar.tsx';
 import { Button } from './ui/button.tsx';
 
 const NAV = [

@@ -133,16 +133,17 @@ server/                          layered: routes -> services -> integrations; se
 
 src/App.tsx            connect screen, or the signed-in app
 src/pages/             SignedIn (goals, their progress, dialogs) shows one of HomePage, GoalsPage, GoalPage, SettingsPage
-src/features/goals/    everything about goals: dialogs, cards, plan and chart, exercise picker, and the hooks that load and save them;
-                       goals.ts (what a goal is), progress.ts (questions across all goals), draftForecast.ts (the forecast
-                       while a goal is being set), suggestions.ts (first goals to offer)
-src/features/forecast/ forecast logic, pure and tested: forecast, level, history, trend, plan, suggest, metrics (per-measure rules), dates
+src/features/          one folder per feature, each split into model/ (plain logic), hooks/ (view model: state, loading, saving)
+                       and components/ (view)
+src/features/goals/    model/: goals (what a goal is), progress (questions across all goals), draftForecast (the forecast while a
+                       goal is being set), suggestions (first goals to offer), exerciseSearch, chart (where everything is drawn)
+src/features/forecast/ all model, pure and tested: forecast, level, history, trend, plan, suggest, metrics (per-measure rules), dates
 src/features/forecast/estimate/  exercises never logged: the estimate, and the relations between exercises it uses
 src/features/covers/   the picture on a goal: ours, picked by exercise, or the user's photo (kept in the browser)
 src/features/account/  who is signed in, and the connect screen
 src/components/        UI shared by all of it: navigation, panels, notices
 src/components/ui/     shadcn/ui components, copied in with `npx shadcn add <name>`
-src/hooks/             shared hooks: the current page, an element's width
+src/hooks/             shared hooks: the current page, the theme, an element's width
 src/lib/               shared helpers: api, routes (each page's address), copy (the words for notes, plans and errors), format, theme
 src/assets/covers/     goal pictures, rendered for this app
 src/styles.css         Tailwind and the theme: colours for light and dark
