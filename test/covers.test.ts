@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { defaultCover, isCover } from '../src/lib/covers.ts';
-import { readSavedGoals } from '../src/lib/goals.ts';
+import { defaultCover, isCover } from '../src/features/covers/model/covers.ts';
+import { readSavedGoals } from '../src/features/goals/model/goals.ts';
 
 test('a goal gets a picture that suits its exercise', () => {
   assert.equal(defaultCover('Bench Press (Barbell)'), 'bench');

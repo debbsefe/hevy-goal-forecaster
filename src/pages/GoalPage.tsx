@@ -1,18 +1,19 @@
 import { ArrowLeft, Image as ImageIcon, Pencil, Trash2 } from 'lucide-react';
-import { isLoaded, reachedDate, type LoadedGoal } from '../lib/progress.ts';
+import { isLoaded, reachedDate, type LoadedGoal } from '../features/goals/model/progress.ts';
 import { fmt, niceDate } from '../lib/format.ts';
 import { links } from '../lib/routes.ts';
-import Cover from '../components/Cover.tsx';
-import GoalOptions from '../components/GoalOptions.tsx';
+import Cover from '../features/covers/components/Cover.tsx';
+import GoalOptions from '../features/goals/components/GoalOptions.tsx';
 import Notice from '../components/Notice.tsx';
 import Panel from '../components/Panel.tsx';
-import PlanPanel from '../components/PlanPanel.tsx';
-import ProgressChart from '../components/ProgressChart.tsx';
-import StatusPill from '../components/StatusPill.tsx';
-import Tiles from '../components/Tiles.tsx';
+import PlanPanel from '../features/goals/components/PlanPanel.tsx';
+import ProgressChart from '../features/goals/components/ProgressChart.tsx';
+import StatusPill from '../features/goals/components/StatusPill.tsx';
+import Tiles from '../features/goals/components/Tiles.tsx';
 import { Button } from '../components/ui/button.tsx';
 import { Skeleton } from '../components/ui/skeleton.tsx';
-import type { GoalActions, PageProps } from './props.ts';
+import type { GoalActions } from '../features/goals/hooks/useGoalActions.ts';
+import type { PageProps } from './props.ts';
 
 /** One goal: where you are, where your pace leads, and what it takes to get there. */
 export default function GoalPage({ progress, actions, id }: PageProps & { id: string }) {

@@ -1,5 +1,5 @@
 // The words for what forecast.ts returns as data. Change wording here, not in the maths.
-import { daysSince, LONG_BREAK_DAYS, METRICS, shownLevel, type Estimate, type Forecast, type ForecastError, type GoalInput, type Metric, type Note, type Plan, type Verdict } from './forecast/index.ts';
+import { daysSince, LONG_BREAK_DAYS, METRICS, shownLevel, type Estimate, type Forecast, type ForecastError, type GoalInput, type Metric, type Note, type Plan, type Verdict } from '../features/forecast/index.ts';
 import { fmt, fmtCurrent, niceDate } from './format.ts';
 import { PROVIDER } from '../../shared/provider.ts';
 

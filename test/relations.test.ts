@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import library from '../data/exercise-library.json' with { type: 'json' };
-import { RELATIONS, convertLevel, type FamilyMember } from '../src/lib/forecast/relations.ts';
+import { RELATIONS, convertLevel, type FamilyMember } from '../src/features/forecast/estimate/relations.ts';
 
 const byId = new Map(library.map((e) => [e.id, e]));
 const members = RELATIONS.families.flatMap((f) => f.members);

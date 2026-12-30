@@ -1,10 +1,10 @@
 import { Trophy } from 'lucide-react';
-import { activeGoalFor } from '../lib/goals.ts';
-import { activeGoals, reachedDate, reachedGoals } from '../lib/progress.ts';
+import { activeGoalFor } from '../features/goals/model/goals.ts';
+import { activeGoals, reachedDate, reachedGoals } from '../features/goals/model/progress.ts';
 import { fmt, niceDate } from '../lib/format.ts';
 import { links } from '../lib/routes.ts';
-import FirstGoal from '../components/FirstGoal.tsx';
-import GoalCard from '../components/GoalCard.tsx';
+import FirstGoal from '../features/goals/components/FirstGoal.tsx';
+import GoalCard from '../features/goals/components/GoalCard.tsx';
 import PageHeader from '../components/PageHeader.tsx';
 import Panel from '../components/Panel.tsx';
 import { Button } from '../components/ui/button.tsx';

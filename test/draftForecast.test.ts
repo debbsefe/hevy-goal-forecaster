@@ -1,9 +1,9 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import type { ExerciseSummary, HistorySet } from '../shared/api.ts';
-import { draftForecast, relatedIds, type History } from '../src/lib/draftForecast.ts';
-import { DAY, localDate, WEEK, type Estimate } from '../src/lib/forecast/index.ts';
-import { RELATIONS } from '../src/lib/forecast/relations.ts';
+import { draftForecast, relatedIds, type History } from '../src/features/goals/model/draftForecast.ts';
+import { DAY, localDate, WEEK, type Estimate } from '../src/features/forecast/index.ts';
+import { RELATIONS } from '../src/features/forecast/estimate/relations.ts';
 
 const NOW = new Date(2026, 11, 24, 12).getTime();
 const idOf = (title: string) => RELATIONS.families.flatMap((f) => f.members).find((m) => m.title === title)!.id;

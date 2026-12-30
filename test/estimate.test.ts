@@ -1,11 +1,11 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import type { HistorySet } from '../shared/api.ts';
-import { alternatives, DAY, estimateFrom, forecast, localDate, relativesOf, suggestTarget, WEEK, type Estimate, type Forecast, type GoalInput } from '../src/lib/forecast/index.ts';
+import { alternatives, DAY, estimateFrom, forecast, localDate, relativesOf, suggestTarget, WEEK, type Estimate, type Forecast, type GoalInput } from '../src/features/forecast/index.ts';
 import { chartHeadline, decisionText, estimateText, frequencyText, noteText, planShort } from '../src/lib/copy.ts';
-import { applyProgress, isUnchanged, mergeImported, readSavedGoals, sameEstimate, settleStart, startGoal } from '../src/lib/goals.ts';
-import { progressShare } from '../src/lib/progress.ts';
-import { RELATIONS } from '../src/lib/forecast/relations.ts';
+import { applyProgress, isUnchanged, mergeImported, readSavedGoals, sameEstimate, settleStart, startGoal } from '../src/features/goals/model/goals.ts';
+import { progressShare } from '../src/features/goals/model/progress.ts';
+import { RELATIONS } from '../src/features/forecast/estimate/relations.ts';
 
 const NOW = new Date(2026, 11, 24, 12).getTime();
 const idOf = (title: string) => {

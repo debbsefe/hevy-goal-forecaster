@@ -1,12 +1,11 @@
-import { useRef, useState, type ReactNode } from 'react';
-import { toast } from 'sonner';
-import { logout } from '../lib/api.ts';
-import { METHOD, STORAGE_ERROR } from '../lib/copy.ts';
-import { readSavedGoals } from '../lib/goals.ts';
-import { readTheme, setTheme, type Theme } from '../lib/theme.ts';
+import { useRef, type ReactNode } from 'react';
+import { METHOD } from '../lib/copy.ts';
+import { useTheme } from '../hooks/useTheme.ts';
+import type { Theme } from '../lib/theme.ts';
 import { PROVIDER } from '../../shared/provider.ts';
-import type { Account } from '../hooks/useAccount.ts';
-import type { SavedGoals } from '../hooks/useSavedGoals.ts';
+import { logOut, type Account } from '../features/account/hooks/useAccount.ts';
+import { useGoalFile } from '../features/goals/hooks/useGoalFile.ts';
+import type { SavedGoals } from '../features/goals/hooks/useSavedGoals.ts';
 import PageHeader from '../components/PageHeader.tsx';
 import Panel from '../components/Panel.tsx';
 import { Button } from '../components/ui/button.tsx';
@@ -23,35 +22,10 @@ const Row = ({ title, detail, children }: { title: string; detail: string; child
 );
 
 export default function SettingsPage({ account, saved }: { account: Account; saved: SavedGoals }) {
-  const [theme, setThemeState] = useState(readTheme);
+  const [theme, setTheme] = useTheme();
+  const { exportGoals, importGoals } = useGoalFile(saved);
   const file = useRef<HTMLInputElement>(null);
   const username = account.status?.user?.username;
-
-  async function signOut() {
-    try {
-      await logout();
-      window.location.assign('/');
-    } catch {
-      toast('Couldn’t log out. Try again.');
-    }
-  }
-
-  function exportGoals() {
-    const url = URL.createObjectURL(new Blob([JSON.stringify(saved.goals, null, 2)], { type: 'application/json' }));
-    Object.assign(document.createElement('a'), { href: url, download: 'goals.json' }).click();
-    URL.revokeObjectURL(url);
-  }
-
-  async function importGoals(f: File) {
-    let data: unknown;
-    try { data = JSON.parse(await f.text()); } catch { /* not JSON: nothing readable below */ }
-    try {
-      const count = saved.importGoals(readSavedGoals(data));
-      toast(count ? `${count} ${count === 1 ? 'goal' : 'goals'} imported` : 'No new goals in that file');
-    } catch {
-      toast(STORAGE_ERROR);
-    }
-  }
 
   return (
     <>
@@ -59,11 +33,11 @@ export default function SettingsPage({ account, saved }: { account: Account; sav
       <Panel title="Account and preferences">
         <div className="divide-y">
           <Row title={`${PROVIDER} account`} detail={`${username ? `Connected as ${username}` : 'Connected'}. Your data is only read, never changed.`}>
-            {account.status?.mode === 'oauth' && <Button variant="outline" onClick={signOut}>Log out</Button>}
+            {account.status?.mode === 'oauth' && <Button variant="outline" onClick={logOut}>Log out</Button>}
           </Row>
           <Row title="Appearance" detail="Light, dark, or the same as your device">
             <ToggleGroup type="single" variant="outline" aria-label="Appearance" value={theme}
-              onValueChange={(t) => { if (t) { setTheme(t as Theme); setThemeState(t as Theme); } }}>
+              onValueChange={(t) => { if (t) setTheme(t as Theme); }}>
               <ToggleGroupItem value="system">Device</ToggleGroupItem>
               <ToggleGroupItem value="light">Light</ToggleGroupItem>
               <ToggleGroupItem value="dark">Dark</ToggleGroupItem>
