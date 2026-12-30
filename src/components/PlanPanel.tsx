@@ -2,7 +2,7 @@ import type { ReactNode } from 'react';
 import type { Checkpoint, Forecast } from '../lib/forecast/index.ts';
 import type { Goal } from '../lib/goals.ts';
 import { fmt, niceDate, paceText } from '../lib/format.ts';
-import { frequencyText, planDetail, planShort } from '../lib/copy.ts';
+import { frequencyText, paceOwner, planDetail, planShort, PROBABLY_REACHED } from '../lib/copy.ts';
 import Panel from './Panel.tsx';
 
 /** Up to three stops on the way, evenly spread, then the target itself. */
@@ -20,6 +20,7 @@ const Row = ({ label, children }: { label: string; children: ReactNode }) => (
 
 /** What it takes: the pace needed against yours, this week's set, and the stops on the way. */
 export default function PlanPanel({ goal, result: r }: { goal: Goal; result: Forecast }) {
+  if (r.estimate && r.weeksLeft > 0 && !r.thisWeek) return <Panel title="Your plan"><p className="text-sm">{PROBABLY_REACHED}</p></Panel>;
   if (!r.thisWeek) return null; // reached, or out of time
   const onTrack = r.verdict === 'on-track';
   const { plan, done } = r.thisWeek;
@@ -27,10 +28,10 @@ export default function PlanPanel({ goal, result: r }: { goal: Goal; result: For
     <Panel title={onTrack ? 'Your plan' : `What it takes to reach ${fmt(goal.target, goal.metric)}`}>
       <p className="text-sm">
         {onTrack
-          ? <>You need {paceText(r.neededRate, goal.metric)} from here. {r.confidence === 'low' ? 'A typical pace is' : 'Your pace is'} {paceText(r.rate, goal.metric)}, so keep going.</>
+          ? <>You need {paceText(r.neededRate, goal.metric)} from here. {paceOwner(r)} {paceText(r.rate, goal.metric)}, so keep going.</>
           : <>Gain {paceText(r.neededRate, goal.metric)}. {r.rate > 0
-            ? <>{r.confidence === 'low' ? 'A typical pace is' : 'Your pace now is'} {paceText(r.rate, goal.metric)}.</>
-            : 'You haven’t been gaining lately.'}{r.recentSessions < 6 && ' Training it more often is usually the first thing to try.'}</>}
+            ? <>{paceOwner(r)} {paceText(r.rate, goal.metric)}.</>
+            : 'You haven’t been gaining lately.'}{!r.estimate && r.recentSessions < 6 && ' Training it more often is usually the first thing to try.'}</>}
       </p>
       <dl className="-mb-2 divide-y text-sm">
         <Row label="This week">

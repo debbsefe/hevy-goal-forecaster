@@ -1,6 +1,6 @@
 // Raw sets -> one best value per session -> one best value per week.
 import type { HistorySet } from '../../../shared/api.ts';
-import { localDate, WEEK } from './dates.ts';
+import { DAY, localDate, WEEK } from './dates.ts';
 import { METRICS } from './metrics.ts';
 import type { Metric, Point, WeekPoint } from './types.ts';
 
@@ -27,4 +27,10 @@ export function weeklyBests(sessions: Point[], now: number): WeekPoint[] {
     weeks.set(k, Math.max(weeks.get(k) ?? -Infinity, s.value));
   }
   return [...weeks.entries()].map(([k, value]) => ({ x: -k, value })).sort((a, b) => a.x - b.x);
+}
+
+/** Current level: the best session in the 14 days up to the latest one. */
+export function currentLevel(sessions: Point[]) {
+  const last = sessions[sessions.length - 1];
+  return Math.max(...sessions.filter((s) => s.t >= last.t - 14 * DAY).map((s) => s.value));
 }

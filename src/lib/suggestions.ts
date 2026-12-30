@@ -12,7 +12,7 @@ export function suggestGoals(
   const deadline = defaultDeadline(now);
   return histories
     .flatMap(({ exercise: { id, title, metric }, sets }) => {
-      const suggestion = suggestTarget(sets, metric, deadline, now);
+      const suggestion = suggestTarget(sets, metric, deadline, { now });
       if (!suggestion) return [];
       const recentSessions = sessionValues(sets, metric).filter((s) => s.t > now - TREND_WEEKS * WEEK).length;
       return [{ goal: { exerciseId: id, metric, target: suggestion.target, deadline, title }, recentSessions }];

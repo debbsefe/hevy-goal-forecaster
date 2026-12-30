@@ -12,7 +12,7 @@ export function pathFor(current: number, goal: GoalInput, now: number): Path {
   const saved = goal.createdAt != null && goal.baseline != null;
   return {
     from: saved ? goal.baseline! : current,
-    start: saved ? goal.createdAt! : now,
+    start: saved ? goal.planFrom ?? goal.createdAt! : now,
     to: goal.target,
     end: deadlineEnd(goal.deadline),
   };
@@ -21,6 +21,7 @@ export function pathFor(current: number, goal: GoalInput, now: number): Path {
 /** The planned level at a moment, along the slowing curve. */
 export function valueAt({ from, start, to, end }: Path, t: number) {
   if (t >= end || end <= start) return to;
+  if (t <= start) return from;
   return from + (to - from) * (gainCurve((t - start) / WEEK) / gainCurve((end - start) / WEEK));
 }
 
@@ -57,6 +58,7 @@ export function tracking(current: number, goal: GoalInput, now: number): Trackin
   if (!goal.createdAt || goal.baseline == null) return null;
   const path = pathFor(current, goal, now);
   const elapsed = (now - path.start) / WEEK;
+  if (path.from >= path.to) return null; // an estimate already over the target: no road to follow
   if (path.end <= path.start || elapsed < 0.5) return null;
   const { round, onPathMargin } = METRICS[goal.metric];
   const expected = valueAt(path, now);

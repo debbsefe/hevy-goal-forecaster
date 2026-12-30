@@ -1,10 +1,13 @@
 import { useMemo, useState } from 'react';
 import { suggestTarget } from '../lib/forecast/index.ts';
-import { activeGoalFor, emptyDraft, fromDraft, sameGoal, startGoal, toDraft, type Draft, type SavedGoal } from '../lib/goals.ts';
+import { activeGoalFor, emptyDraft, fromDraft, goalKey, sameEstimate, sameGoal, startGoal, toDraft, type Draft, type SavedGoal } from '../lib/goals.ts';
+import { ESTIMATE_REASONS, estimateSource } from '../lib/copy.ts';
 import { fmt, niceDate } from '../lib/format.ts';
+import { useBodyweight } from '../hooks/useBodyweight.ts';
 import { useForecast } from '../hooks/useForecast.ts';
 import type { Account } from '../hooks/useAccount.ts';
 import { Button } from './ui/button.tsx';
+import { Input } from './ui/input.tsx';
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from './ui/dialog.tsx';
 import GoalForm from './GoalForm.tsx';
 import Notice from './Notice.tsx';
@@ -24,18 +27,24 @@ export default function GoalDialog({ open: { prefill, editing }, account, goals,
 }) {
   const [draft, setDraft] = useState<Draft>(() => ({ ...emptyDraft(), ...(editing ? toDraft(editing) : prefill) }));
   const goal = useMemo(() => fromDraft(draft), [draft]);
-  const { sets, result, error, loading } = useForecast(draft, goal, account.signOut);
-
-  const suggestion = sets && draft.deadline ? suggestTarget(sets, draft.metric, draft.deadline) : null;
+  const bodyweight = useBodyweight(account.owner);
   const active = draft.exerciseId ? activeGoalFor(goals, draft) : null;
+  const saved = [editing, active].find((g) => g && goalKey(g) === goalKey(draft));
+  const { sets, problem, estimate, usesBodyweight, needsBodyweight, result, error, loading } = useForecast(draft, goal, {
+    exercises: account.exercises, bodyweightKg: bodyweight.kg, savedEstimate: saved?.estimate, onReauth: account.signOut,
+  });
+
+  const suggestion = sets && draft.deadline ? suggestTarget(sets, draft.metric, draft.deadline, { estimate: estimate ?? undefined }) : null;
   const replaced = active && active.id !== editing?.id ? active : null;
 
   function save() {
     if (!goal || !result || result.verdict === 'achieved') return;
+    if (usesBodyweight) bodyweight.remember();
     const existing = editing ?? active;
-    if (existing && sameGoal(existing, goal)) return onClose(); // starting it again would lose its progress
+    if (existing && sameGoal(existing, goal) && sameEstimate(existing.estimate, result.estimate)) return onClose(); // starting it again would lose its progress
     const title = account.exercises?.find((e) => e.id === goal.exerciseId)?.title ?? editing?.title;
-    if (title) onSave(startGoal(goal, { title, currentLevel: result.currentRaw, id: editing?.id }), replaced);
+    if (!title) return;
+    onSave(startGoal(goal, { title, currentLevel: result.currentRaw, estimate: result.estimate, id: editing?.id }), replaced);
   }
 
   return (
@@ -51,9 +60,19 @@ export default function GoalDialog({ open: { prefill, editing }, account, goals,
         <DialogTitle>{editing ? 'Change goal' : 'New goal'}</DialogTitle>
         <DialogDescription className="sr-only">Pick an exercise, a target and a date to see whether it’s realistic.</DialogDescription>
         <GoalForm exercises={account.exercises} value={draft} onChange={setDraft} onSubmit={save}>
+          {usesBodyweight && (
+            <label className="grid gap-2 text-sm font-medium">
+              Your body weight (kg)
+              <Input type="number" inputMode="decimal" min={bodyweight.min} max={bodyweight.max} step="any" required={needsBodyweight}
+                value={bodyweight.text} onChange={(e) => bodyweight.setText(e.target.value)} />
+              <span className="font-normal text-muted-foreground">
+                {needsBodyweight && problem ? `${ESTIMATE_REASONS[problem]} Your weight lets us estimate it from a related one. ` : ''}It stays in this browser.
+              </span>
+            </label>
+          )}
           {suggestion && (
             <p className="text-sm text-muted-foreground">
-              You’re at about {fmt(suggestion.current, draft.metric)} now.{' '}
+              {estimate ? <>{problem && problem !== 'no-history' && `${ESTIMATE_REASONS[problem]} `}Estimated from your {estimateSource(estimate)}: about {fmt(suggestion.current, draft.metric)} now.</> : <>You’re at about {fmt(suggestion.current, draft.metric)} now.</>}{' '}
               {String(suggestion.target) !== draft.target && (
                 <button type="button" className="font-medium text-foreground underline underline-offset-4" onClick={() => setDraft({ ...draft, target: String(suggestion.target) })}>
                   Try {fmt(suggestion.target, draft.metric)}

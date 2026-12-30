@@ -1,8 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import type { HistorySet } from '../../shared/api.ts';
+import type { History } from '../lib/draftForecast.ts';
 import { getHistory, ApiError } from '../lib/api.ts';
-
-export interface History { sets: HistorySet[] | null; error: string }
 
 const STALE_MS = 60_000;
 

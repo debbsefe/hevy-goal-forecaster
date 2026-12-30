@@ -1,18 +1,18 @@
 import { METRICS, type Forecast } from '../lib/forecast/index.ts';
+import { progressShare, shareOfGoal } from '../lib/progress.ts';
 import type { SavedGoal } from '../lib/goals.ts';
-import { shareOfGoal } from '../lib/progress.ts';
-import { fmt } from '../lib/format.ts';
+import { fmt, fmtCurrent } from '../lib/format.ts';
 import { Progress } from './ui/progress.tsx';
 
 /** How much of the way from the starting level to the target is done, with a mark where the plan says you'd be. */
 export default function GoalBar({ goal, result: r }: { goal: SavedGoal; result: Forecast }) {
   const planned = r.tracking?.expected;
   const start = fmt(METRICS[goal.metric].round(goal.baseline), goal.metric);
-  const label = `${goal.title}: ${fmt(r.current, goal.metric)} now, from ${start} to ${fmt(goal.target, goal.metric)}`;
+  const label = `${goal.title}: ${fmtCurrent(r)} now, from ${start} to ${fmt(goal.target, goal.metric)}`;
   return (
     <div className="grid gap-2">
       <div className="relative">
-        <Progress value={shareOfGoal(goal, r.currentRaw) * 100} aria-label={label} />
+        <Progress value={progressShare(goal, r) * 100} aria-label={label} />
         {planned != null && (
           <span aria-hidden="true" className="absolute -inset-y-1 w-0.5 -translate-x-1/2 rounded-full bg-foreground ring-2 ring-card"
             style={{ left: `${shareOfGoal(goal, planned) * 100}%` }} />

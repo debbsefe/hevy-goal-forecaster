@@ -1,8 +1,9 @@
 // Targets and dates that fit your own pace.
 import type { HistorySet } from '../../../shared/api.ts';
-import { forecast } from './forecast.ts';
+import { deadlineEnd, WEEK } from './dates.ts';
+import { levelFrom, project } from './level.ts';
 import { METRICS } from './metrics.ts';
-import type { Forecast, Metric } from './types.ts';
+import type { Estimate, Forecast, Metric } from './types.ts';
 
 export interface TargetSuggestion { current: number; target: number }
 
@@ -12,11 +13,16 @@ const roundDown = (value: number, metric: Metric) => {
 };
 
 /** Null when there's no usable history. Always above the current level, even without a rising trend. */
-export function suggestTarget(sets: HistorySet[], metric: Metric, deadline: string, now = Date.now()): TargetSuggestion | null {
-  const r = forecast(sets, { metric, target: 0, deadline }, now); // level and projection don't depend on the target
-  if ('error' in r) return null;
-  const nextStep = roundDown(r.currentRaw, metric) + METRICS[metric].targetStep;
-  return { current: r.current, target: Math.max(nextStep, roundDown(r.projectedRaw, metric)) };
+export function suggestTarget(
+  sets: HistorySet[], metric: Metric, deadline: string,
+  { now = Date.now(), estimate }: { now?: number; estimate?: Estimate } = {},
+): TargetSuggestion | null {
+  const logged = levelFrom(sets, metric, now);
+  const current = logged?.current ?? estimate?.level, rate = logged?.rate ?? estimate?.rate;
+  if (current === undefined || rate === undefined) return null;
+  const { round, targetStep } = METRICS[metric];
+  const projected = project(current, rate, (deadlineEnd(deadline) - now) / WEEK);
+  return { current: round(current), target: Math.max(roundDown(current, metric) + targetStep, roundDown(projected, metric)) };
 }
 
 export interface Alternatives {

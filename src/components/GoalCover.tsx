@@ -1,7 +1,7 @@
 import { Circle, CircleCheck } from 'lucide-react';
-import { shareOfGoal, type GoalProgress } from '../lib/progress.ts';
+import { progressShare, shareOfGoal, type GoalProgress } from '../lib/progress.ts';
 import { planShort } from '../lib/copy.ts';
-import { fmt } from '../lib/format.ts';
+import { currentText, fmt } from '../lib/format.ts';
 import { links } from '../lib/routes.ts';
 import Cover from './Cover.tsx';
 import StatusPill from './StatusPill.tsx';
@@ -19,12 +19,12 @@ export default function GoalCover({ goal, result: r, className = '' }: GoalProgr
         <span>
           <span className="block text-2xl leading-tight font-bold tracking-tight text-balance">{goal.title}</span>
           <span className="mt-1 block text-white/80">
-            {r && <><b className="font-semibold text-white tabular-nums">{r.current}</b> of </>}{!r && 'Target '}{fmt(goal.target, goal.metric)}
+            {r && <><b className="font-semibold text-white tabular-nums">{currentText(r)}</b> of </>}{!r && 'Target '}{fmt(goal.target, goal.metric)}
           </span>
         </span>
         {r && (
           <span className="relative block h-1.5 rounded-full bg-white/30" aria-hidden="true">
-            <span className="absolute inset-y-0 left-0 rounded-full bg-white" style={{ width: `${shareOfGoal(goal, r.currentRaw) * 100}%` }} />
+            <span className="absolute inset-y-0 left-0 rounded-full bg-white" style={{ width: `${progressShare(goal, r) * 100}%` }} />
             {planned != null && <span className="absolute -inset-y-1 w-0.5 -translate-x-1/2 rounded-full bg-white" style={{ left: `${shareOfGoal(goal, planned) * 100}%` }} />}
           </span>
         )}

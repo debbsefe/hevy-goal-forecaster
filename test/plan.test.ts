@@ -76,8 +76,8 @@ test('a goal stays reached after the level drops, but only counts sets since it 
 
 test('the last session is compared with the level before it', () => {
   const goal: GoalInput = { metric: 'reps', target: 20, deadline: inWeeks(4) };
-  assert.equal(run([set(10, 8), set(1, 10)], goal).lastSession.change, 2);
-  assert.equal(run([set(1, 10)], goal).lastSession.change, null);
+  assert.equal(run([set(10, 8), set(1, 10)], goal).lastSession?.change, 2);
+  assert.equal(run([set(1, 10)], goal).lastSession?.change, null);
 });
 
 test('a set logged this morning counts towards the trend already', () => {

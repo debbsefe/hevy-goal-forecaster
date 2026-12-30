@@ -79,6 +79,7 @@ On the free plan the server sleeps after ~15 idle minutes: the next visit takes 
    (Epley: `kg × (1 + reps/30)`, sets over 12 reps ignored). Warm-up sets are ignored.
 2. **Trend.** Best value per week; a straight line through the last 8 weeks gives a rate per week.
    Fewer than 3 weeks of data → a modest typical rate is used instead, labelled low confidence.
+   Never logged → level and rate are estimated from a related exercise (below), until the first logged set.
 3. **Projection.** Progress slows over time, so gains follow `rate × W / (1 + W/52)` (W in weeks):
    about ⅔ of the straight-line gain after 6 months, ½ after a year.
 4. **Verdict.** Projection ≥ target → on track; covers ≥ 70% of the gap → stretch; otherwise unlikely.
@@ -91,6 +92,10 @@ On the free plan the server sleeps after ~15 idle minutes: the next visit takes 
 `data/exercise-relations.json` groups Hevy exercises into families of the same movement, with a
 factor that converts a level in one to an estimate for another (see `src/lib/forecast/relations.ts`).
 It was written with AI once, reviewed by hand and committed; the app makes no AI calls.
+
+For an exercise you've never logged, `estimate.ts` picks the logged relative that is most alike and has the most
+recent data, and converts its level and weekly progress. Going between weights and reps needs your body weight:
+the goal dialog asks for it and keeps it in the browser.
 
 To update it after Hevy adds exercises:
 
@@ -129,9 +134,10 @@ src/pages/             SignedIn (goals, their progress, dialogs) shows one of Ho
 src/components/        UI pieces: navigation, goal dialogs, exercise picker, weekly targets, chart (SVG), plan
 src/components/ui/     shadcn/ui components, copied in with `npx shadcn add <name>`
 src/hooks/             account, address, saved goals, exercise histories, and the forecasts made from them
-src/lib/forecast/      forecast logic, pure and tested: forecast, history, trend, plan, suggest, metrics (per-measure rules), dates,
-                       relations (related exercises and level conversion)
+src/lib/forecast/      forecast logic, pure and tested: forecast, level, history, trend, plan, suggest, metrics (per-measure rules), dates,
+                       relations (related exercises and level conversion), estimate (exercises never logged)
 src/lib/covers.ts      the picture on a goal: ours, picked by exercise, or the user's photo (kept in the browser)
+src/lib/draftForecast.ts  which level a goal being set goes by, and what's missing
 src/lib/goals.ts       what a goal is: starting, changing and reading saved ones
 src/lib/progress.ts    questions across all goals: which are active, reached or need a decision
 src/lib/suggestions.ts first goals to offer, from what you train most

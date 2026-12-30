@@ -26,6 +26,8 @@ export interface MetricRules {
   doneAt: (value: number) => number;
   /** How far from the planned path still counts as on plan. */
   onPathMargin: (expected: number) => number;
+  /** The most an estimate from a related exercise may claim. */
+  maxEstimate: number;
 }
 
 export const METRICS: Record<Metric, MetricRules> = {
@@ -41,6 +43,7 @@ export const METRICS: Record<Metric, MetricRules> = {
     },
     doneAt: Math.round,
     onPathMargin: () => 1,
+    maxEstimate: 50, // Epley turned around gives absurd rep counts for light exercises
   },
   e1rm: {
     unit: 'kg',
@@ -53,5 +56,6 @@ export const METRICS: Record<Metric, MetricRules> = {
     // Plates round the planned weight, sometimes to just under the target.
     doneAt: (value) => Math.min(value, e1rm(kgFor(value, 5), 5), e1rm(kgFor(value, 3), 3)),
     onPathMargin: (expected) => expected * 0.015,
+    maxEstimate: Infinity,
   },
 };

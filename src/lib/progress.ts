@@ -29,6 +29,9 @@ export function shareOfGoal({ baseline, target }: Pick<SavedGoal, 'baseline' | '
   return Math.max(0, (level - baseline) / (target - baseline));
 }
 
+/** The same for a goal now. An estimate isn't progress: nothing has been logged yet. */
+export const progressShare = (goal: SavedGoal, r: Forecast) => (r.estimate ? 0 : shareOfGoal(goal, r.currentRaw));
+
 /** Off pace, or out of time. A stretch goal is left alone for its first week: it was meant to be hard. */
 export const needsDecision = ({ result: r }: LoadedGoal) =>
   r.verdict === 'unlikely' || r.verdict === 'stalled' || r.verdict === 'missed' ||
@@ -36,7 +39,7 @@ export const needsDecision = ({ result: r }: LoadedGoal) =>
 
 /** The most recent day with a goal's exercise in it, and how each one went. */
 export function lastWorkout(all: LoadedGoal[]): { date: string; items: (LastSession & { goal: SavedGoal })[] } | null {
-  const sessions = all.map(({ goal, result }) => ({ goal, ...result.lastSession }));
+  const sessions = all.flatMap(({ goal, result }) => (result.lastSession ? [{ goal, ...result.lastSession }] : []));
   const date = sessions.map((s) => s.date).sort().at(-1);
   if (!date) return null;
   const seen = new Set<string>(); // a reached goal and the next one can share an exercise

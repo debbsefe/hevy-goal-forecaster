@@ -1,6 +1,7 @@
 import type { Forecast } from '../lib/forecast/index.ts';
 import type { Goal } from '../lib/goals.ts';
-import { fmt, niceDate } from '../lib/format.ts';
+import { atPace } from '../lib/copy.ts';
+import { fmt, fmtCurrent, niceDate } from '../lib/format.ts';
 import { Card } from './ui/card.tsx';
 
 function Tile({ label, value, sub, strong = false }: { label: string; value: string; sub: string; strong?: boolean }) {
@@ -20,8 +21,8 @@ export default function Tiles({ goal, result: r }: { goal: Goal; result: Forecas
   const ahead = !reached && r.weeksLeft > 0; // otherwise there's nothing left to forecast
   return (
     <div className={`grid grid-cols-2 gap-4 ${ahead ? 'sm:grid-cols-3' : ''}`}>
-      <div className={`grid ${ahead ? 'col-span-2 sm:col-span-1' : ''}`}><Tile strong label="Now" value={fmt(r.current, goal.metric)} sub="Best of your last 2 weeks of training" /></div>
-      {ahead && <Tile label="At your pace" value={fmt(r.projected, goal.metric)} sub={`By ${niceDate(goal.deadline)}`} />}
+      <div className={`grid ${ahead ? 'col-span-2 sm:col-span-1' : ''}`}><Tile strong label="Now" value={fmtCurrent(r)} sub={r.estimate ? `Estimated from your ${r.estimate.from}` : 'Best of your last 2 weeks of training'} /></div>
+      {ahead && <Tile label={atPace(r)} value={fmt(r.projected, goal.metric)} sub={`By ${niceDate(goal.deadline)}`} />}
       <Tile label="Target" value={fmt(goal.target, goal.metric)} sub={reached ? 'Reached' : r.weeksLeft <= 0 ? 'Date passed' : weeks < 2 ? 'About a week left' : `${weeks} weeks left`} />
     </div>
   );
