@@ -15,7 +15,7 @@ export { forecast, historyProblem, LONG_BREAK_DAYS, daysSince } from './forecast
 export { levelFrom, project, type Level } from './level.ts';
 export { currentLevel, sessionValues, weeklyBests } from './history.ts';
 export { gainCurve, linearFit, TREND_WEEKS } from './trend.ts';
-export { checkpoints, pathFor, tracking, valueAt, weekTarget } from './plan.ts';
+export { checkpoints, hasRoad, pathFor, tracking, valueAt, weekTarget } from './plan.ts';
 export { alternatives, suggestTarget, type Alternatives, type TargetSuggestion } from './suggest.ts';
 export { estimateFrom, relativesOf } from './estimate.ts';
 export { METRICS, e1rm, type MetricRules } from './metrics.ts';

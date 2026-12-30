@@ -38,6 +38,9 @@ export const VERDICTS: Record<Verdict, { label: string; status: string; tone: To
   missed: { label: 'Date passed', status: 'Date passed', tone: 'bad' },
 };
 
+/** Only an estimate says the goal was reached. */
+const unconfirmed = (goal: GoalInput, r: Forecast) => r.estimate !== null && METRICS[goal.metric].round(goal.target - r.projected) <= 0;
+
 /** What the chart shows, in one sentence. */
 export function chartHeadline(goal: GoalInput, r: Forecast): string {
   const short = METRICS[goal.metric].round(goal.target - r.projected);
@@ -46,7 +49,7 @@ export function chartHeadline(goal: GoalInput, r: Forecast): string {
   const pace = atPace(r);
   switch (r.verdict) {
     case 'achieved': return 'Your progress';
-    case 'missed': return `The date passed ${gap}`;
+    case 'missed': return unconfirmed(goal, r) ? 'The date passed without a logged set to confirm your goal' : `The date passed ${gap}`;
     case 'on-track': return `${pace} you’ll reach your goal by ${by}`;
     case 'stalled': return `Without progress you’ll be ${gap} on ${by}`;
     default: return `${pace} you’ll be ${gap} on ${by}`;
@@ -55,6 +58,7 @@ export function chartHeadline(goal: GoalInput, r: Forecast): string {
 
 /** Why a goal needs a decision, in a few words. */
 export function decisionText(goal: GoalInput, r: Forecast): string {
+  if (r.verdict === 'missed' && unconfirmed(goal, r)) return 'Date passed, no logged set to confirm it';
   if (r.verdict === 'missed') return `Date passed at ${fmtCurrent(r)} of ${fmt(goal.target, goal.metric)}`;
   if (r.verdict === 'stalled') return 'No recent progress';
   return `Heading for ${fmt(r.projected, goal.metric)}, not ${fmt(goal.target, goal.metric)}`;

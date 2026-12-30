@@ -25,7 +25,10 @@ export function valueAt({ from, start, to, end }: Path, t: number) {
   return from + (to - from) * (gainCurve((t - start) / WEEK) / gainCurve((end - start) / WEEK));
 }
 
-const isOver = (path: Path, now: number) => now >= path.end || path.from >= path.to;
+/** False when the start is already at the goal, which only an estimate can be: no road to follow. */
+export const hasRoad = (path: Path) => path.from < path.to;
+
+const isOver = (path: Path, now: number) => now >= path.end || !hasRoad(path);
 
 /** A target for the end of each week from this one on (at most ~26), ending exactly on the goal. */
 export function checkpoints(path: Path, metric: Metric, now: number): Checkpoint[] {
@@ -47,7 +50,8 @@ export function checkpoints(path: Path, metric: Metric, now: number): Checkpoint
 export function weekTarget(path: Path, metric: Metric, sessions: Point[], now: number): WeekTarget | null {
   if (isOver(path, now)) return null;
   const { round, plan, doneAt } = METRICS[metric];
-  const value = valueAt(path, weekEnd(now));
+  // Targets that rise from next week leave this week at the start level, even if the deadline comes first.
+  const value = path.start >= weekEnd(now) ? path.from : valueAt(path, weekEnd(now));
   const needed = doneAt(value) - 1e-9; // Epley sums aren't exact
   const done = sessions.some((s) => s.t >= weekStart(now) && s.value >= needed);
   return { value: round(value), plan: plan(value), done };
@@ -58,7 +62,7 @@ export function tracking(current: number, goal: GoalInput, now: number): Trackin
   if (!goal.createdAt || goal.baseline == null) return null;
   const path = pathFor(current, goal, now);
   const elapsed = (now - path.start) / WEEK;
-  if (path.from >= path.to) return null; // an estimate already over the target: no road to follow
+  if (!hasRoad(path)) return null;
   if (path.end <= path.start || elapsed < 0.5) return null;
   const { round, onPathMargin } = METRICS[goal.metric];
   const expected = valueAt(path, now);

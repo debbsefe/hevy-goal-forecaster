@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react';
 import { suggestTarget } from '../lib/forecast/index.ts';
-import { activeGoalFor, emptyDraft, fromDraft, goalKey, sameEstimate, sameGoal, startGoal, toDraft, type Draft, type SavedGoal } from '../lib/goals.ts';
+import { activeGoalFor, emptyDraft, fromDraft, goalKey, isUnchanged, startGoal, toDraft, type Draft, type SavedGoal } from '../lib/goals.ts';
 import { ESTIMATE_REASONS, estimateSource } from '../lib/copy.ts';
 import { fmt, niceDate } from '../lib/format.ts';
 import { useBodyweight } from '../hooks/useBodyweight.ts';
@@ -40,8 +40,9 @@ export default function GoalDialog({ open: { prefill, editing }, account, goals,
   function save() {
     if (!goal || !result || result.verdict === 'achieved') return;
     if (usesBodyweight) bodyweight.remember();
-    const existing = editing ?? active;
-    if (existing && sameGoal(existing, goal) && sameEstimate(existing.estimate, result.estimate)) return onClose(); // starting it again would lose its progress
+    // As it's saved now: its first logged set may have come in while this was open.
+    const existing = editing ? goals.find((g) => g.id === editing.id) : active;
+    if (existing && isUnchanged(existing, goal, result.estimate)) return onClose(); // starting it again would lose its progress
     const title = account.exercises?.find((e) => e.id === goal.exerciseId)?.title ?? editing?.title;
     if (!title) return;
     onSave(startGoal(goal, { title, currentLevel: result.currentRaw, estimate: result.estimate, id: editing?.id }), replaced);

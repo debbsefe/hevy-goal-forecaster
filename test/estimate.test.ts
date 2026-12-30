@@ -2,8 +2,8 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import type { HistorySet } from '../shared/api.ts';
 import { DAY, estimateFrom, forecast, localDate, relativesOf, suggestTarget, WEEK, type Estimate, type Forecast, type GoalInput } from '../src/lib/forecast/index.ts';
-import { frequencyText, noteText } from '../src/lib/copy.ts';
-import { mergeImported, readSavedGoals, sameEstimate, settleStart, startGoal } from '../src/lib/goals.ts';
+import { chartHeadline, decisionText, frequencyText, noteText } from '../src/lib/copy.ts';
+import { applyProgress, isUnchanged, mergeImported, readSavedGoals, sameEstimate, settleStart, startGoal } from '../src/lib/goals.ts';
 import { progressShare } from '../src/lib/progress.ts';
 import { RELATIONS } from '../src/lib/forecast/relations.ts';
 
@@ -125,6 +125,38 @@ test('a first set that meets the week’s target ticks it off, and the targets r
   assert.deepEqual([week.value, week.done], [asked.value, true]);
   const next = forecast(sets, settled, NOW + WEEK);
   assert.ok(!('error' in next) && next.thisWeek!.value > asked.value && !next.thisWeek!.done);
+});
+
+test('a first set in the week of the deadline still counts as that week’s work', () => {
+  const saved = startGoal({ ...goal, target: 40, deadline: localDate(NOW + DAY), exerciseId: PUSH_UP }, { title: 'Push Up', currentLevel: 20, estimate, now: NOW - 2 * DAY });
+  const sets = weekly(1, () => ({ reps: 12 }));
+  const f = run(sets, settleStart(saved, sets, NOW));
+  assert.deepEqual([f.thisWeek!.value, f.thisWeek!.done, f.checkpoints.at(-1)!.value], [12, true, 40]);
+});
+
+test('saving a goal unchanged keeps it, also when its first set came in meanwhile', () => {
+  const saved = startGoal({ ...goal, exerciseId: PUSH_UP }, { title: 'Push Up', currentLevel: 20, estimate, now: NOW - 2 * DAY });
+  const settled = settleStart(saved, weekly(1, () => ({ reps: 12 })), NOW);
+  assert.ok(isUnchanged(settled, saved, null) && isUnchanged(saved, saved, null) && isUnchanged(saved, saved, estimate));
+  assert.ok(!isUnchanged(saved, saved, { ...estimate, level: 18 })); // body weight corrected
+  assert.ok(!isUnchanged(settled, { ...saved, target: 30 }, null));
+});
+
+test('a goal another tab has settled is not settled again', () => {
+  const saved = startGoal({ ...goal, exerciseId: PUSH_UP }, { title: 'Push Up', currentLevel: 20, estimate, now: NOW });
+  const today = (reps: number) => settleStart(saved, [{ date: new Date(NOW).toISOString(), reps, weight_kg: null, set_type: 'normal' }], NOW);
+  const theirs = { ...today(45), reachedOn: localDate(NOW) };
+  assert.equal(applyProgress(theirs, saved, today(12)), theirs);
+  assert.equal(applyProgress({ ...saved, cover: 'bench' }, saved, today(12)).cover, 'bench');
+  assert.equal(applyProgress(saved, saved, today(12)).baseline, 12);
+  assert.equal(applyProgress({ ...today(12), reachedOn: '2026-12-24' }, today(12), today(12)).reachedOn, '2026-12-24');
+});
+
+test('a passed date with only an estimate is not called a shortfall, unless the estimate is below the goal', () => {
+  const late = (target: number) => { const g = { ...goal, target, deadline: localDate(NOW - DAY) }; return [chartHeadline(g, run([], g)), decisionText(g, run([], g))].join(' '); };
+  assert.match(late(15), /without a logged set.*no logged set/);
+  assert.doesNotMatch(late(15), /short/);
+  assert.match(late(25), /5\u00a0reps short/);
 });
 
 test('an older export does not bring back the estimate', () => {

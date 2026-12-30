@@ -62,6 +62,19 @@ export const startGoal = (
 export const sameEstimate = (a?: Estimate | null, b?: Estimate | null) =>
   a?.from === b?.from && a?.level === b?.level && a?.rate === b?.rate;
 
+/** Saving this would change nothing: same goal, and not on another estimate (e.g. a corrected body weight). */
+export const isUnchanged = (saved: SavedGoal, goal: Goal, estimate: Estimate | null) =>
+  sameGoal(saved, goal) && (!saved.estimate || !estimate || sameEstimate(saved.estimate, estimate));
+
+/**
+ * What the history changed about a goal, put on the goal as it's stored now. Only if that's still the
+ * one it was worked out from (`before`): another tab may have changed or settled it since.
+ */
+export const applyProgress = (stored: SavedGoal, before: SavedGoal, after: SavedGoal): SavedGoal =>
+  sameTracking(stored, before) && sameEstimate(stored.estimate, before.estimate)
+    ? { ...after, reachedOn: stored.reachedOn ?? after.reachedOn, cover: stored.cover }
+    : stored;
+
 /**
  * A goal set on an estimate starts for real at the first session logged since: its plan is redrawn
  * from the level then. That session was the week's work, so the targets rise from the next week on.

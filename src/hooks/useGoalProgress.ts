@@ -2,7 +2,7 @@ import { useEffect, useMemo } from 'react';
 import { toast } from 'sonner';
 import { forecast } from '../lib/forecast/index.ts';
 import { FORECAST_ERRORS, STORAGE_ERROR } from '../lib/copy.ts';
-import { sameTracking, settleStart } from '../lib/goals.ts';
+import { applyProgress, settleStart } from '../lib/goals.ts';
 import type { GoalProgress } from '../lib/progress.ts';
 import type { SavedGoals } from './useSavedGoals.ts';
 import { useHistories } from './useHistories.ts';
@@ -27,8 +27,7 @@ export function useGoalProgress({ goals, update }: SavedGoals, onReauth: (e: Err
       const reachedOn = result?.reachedOn ?? goal.reachedOn;
       if (goal === saved && saved.reachedOn === reachedOn) continue;
       try {
-        // Only if the goal is still the one this forecast was for: another tab may have changed it.
-        update(goal.id, (stored) => (sameTracking(stored, saved) ? { ...goal, reachedOn, cover: stored.cover } : stored));
+        update(goal.id, (stored) => applyProgress(stored, saved, { ...goal, reachedOn }));
       } catch {
         toast(STORAGE_ERROR, { id: 'storage' }); // it still shows as reached, from the forecast
       }
