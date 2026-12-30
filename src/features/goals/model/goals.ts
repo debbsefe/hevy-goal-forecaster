@@ -33,6 +33,8 @@ export interface SavedGoal extends Goal {
 /** What the form edits: target is still text while typing. */
 export interface Draft extends Omit<Goal, 'target'> {
   target: string;
+  /** "Your best right now", asked for when there's nothing to work it out from. */
+  best?: string;
 }
 
 export const goalKey = (g: Pick<Goal, 'exerciseId' | 'metric'>) => `${g.exerciseId}:${g.metric}`;
@@ -60,7 +62,7 @@ export const startGoal = (
 });
 
 export const sameEstimate = (a?: Estimate | null, b?: Estimate | null) =>
-  a?.from === b?.from && a?.level === b?.level && a?.rate === b?.rate;
+  a?.from === b?.from && a?.typed === b?.typed && a?.level === b?.level && a?.rate === b?.rate;
 
 /** Saving this would change nothing: same goal, and not on another estimate (e.g. a corrected body weight). */
 export const isUnchanged = (saved: SavedGoal, goal: Goal, estimate: Estimate | null) =>
@@ -129,9 +131,9 @@ const isDay = (v: unknown): v is string =>
 
 function readEstimate(v: unknown): Estimate | null {
   if (!v || typeof v !== 'object') return null;
-  const { from, level, rate, lastDone } = v as Record<string, unknown>;
-  if (typeof from !== 'string' || typeof level !== 'number' || typeof rate !== 'number') return null;
-  return Number.isFinite(level) && Number.isFinite(rate) ? { from, level, rate, ...(isDay(lastDone) ? { lastDone } : {}) } : null;
+  const { from, typed, level, rate, lastDone } = v as Record<string, unknown>;
+  if ((typeof from !== 'string' && typed !== true) || typeof level !== 'number' || typeof rate !== 'number') return null;
+  return Number.isFinite(level) && Number.isFinite(rate) ? { ...(typeof from === 'string' ? { from } : {}), ...(typed === true ? { typed } : {}), level, rate, ...(isDay(lastDone) ? { lastDone } : {}) } : null;
 }
 
 /** Saved goals from storage or an imported file. Anything that isn't a complete goal is left out. */
@@ -157,17 +159,28 @@ export function readSavedGoals(data: unknown): SavedGoal[] {
 
 export const toDraft = (g: Goal): Draft => ({ exerciseId: g.exerciseId, metric: g.metric, target: String(g.target), deadline: g.deadline });
 
-/** Another exercise or measure. A target only makes sense for the ones it was typed for. */
+/** Another exercise or measure. The numbers only make sense for the ones they were typed for. */
 export function changeMeasured(d: Draft, patch: { metric: Metric; exerciseId?: string }): Draft {
   const same = (patch.exerciseId ?? d.exerciseId) === d.exerciseId && patch.metric === d.metric;
-  return { ...d, ...patch, target: same ? d.target : '' };
+  if (same) return { ...d, ...patch };
+  const { best: _, ...rest } = d;
+  return { ...rest, ...patch, target: '' };
 }
 
 /** The goal being typed, or null while it's incomplete. */
 export function fromDraft(d: Draft, now = Date.now()): Goal | null {
   const target = Number(d.target);
   if (!d.exerciseId || !(target > 0) || !d.deadline || d.deadline < localDate(now)) return null;
-  return { ...d, target };
+  return { exerciseId: d.exerciseId, metric: d.metric, target, deadline: d.deadline };
+}
+
+/** The most "your best right now" can be, against typos. */
+export const MAX_BEST = 1000;
+
+/** "Your best right now" as a number, or null while it isn't one. No reps yet is an answer, no weight isn't. */
+export function readBest(text: string, metric: Metric): number | null {
+  const best = Number(text);
+  return text.trim() && best <= MAX_BEST && (metric === 'reps' ? best >= 0 : best > 0) ? best : null;
 }
 
 const DEFAULT_WEEKS = 12;

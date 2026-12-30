@@ -1,4 +1,5 @@
-// Level and rate for an exercise someone has never logged, from the best related one they have.
+// Level and rate for an exercise someone has never logged: from the best related one they have, or
+// from the level they say they're at.
 import type { HistorySet } from '../../../../shared/api.ts';
 import { localDate } from '../dates.ts';
 import { levelFrom } from '../level.ts';
@@ -61,4 +62,23 @@ export function estimateFrom(
     return { estimate, usesBodyweight };
   }
   return { ...none, usesBodyweight };
+}
+
+/**
+ * An estimate on the user's own number. The pace is that of the first of `alike` that has been going up
+ * lately, for the same gain in strength; otherwise a typical one.
+ */
+export function estimateFromLevel(
+  level: number,
+  metric: Metric,
+  alike: { title: string; sets: HistorySet[] }[],
+  { now = Date.now() }: { now?: number } = {},
+): Estimate {
+  const { strength, typicalRate } = METRICS[metric];
+  for (const { title, sets } of alike) {
+    const own = levelFrom(sets, metric, now);
+    if (!own?.fit || own.rate <= 0 || own.current <= 0) continue;
+    return { typed: true, from: title, level, rate: (own.rate / strength(own.current)) * strength(level) };
+  }
+  return { typed: true, level, rate: typicalRate(level) };
 }

@@ -17,6 +17,7 @@ export { currentLevel, sessionValues, weeklyBests } from './history.ts';
 export { gainCurve, linearFit, TREND_WEEKS } from './trend.ts';
 export { checkpoints, hasRoad, pathFor, tracking, valueAt, weekTarget } from './plan.ts';
 export { alternatives, suggestTarget, type Alternatives, type TargetSuggestion } from './suggest.ts';
-export { estimateFrom, relativesOf } from './estimate/estimate.ts';
+export { estimateFrom, estimateFromLevel, relativesOf } from './estimate/estimate.ts';
+export { alikeByMuscle } from './estimate/muscles.ts';
 export { METRICS, e1rm, shownLevel, type MetricRules } from './metrics.ts';
 export { DAY, WEEK, localDate, deadlineEnd, weekEnd, weekStart } from './dates.ts';

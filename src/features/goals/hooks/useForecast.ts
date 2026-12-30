@@ -12,11 +12,13 @@ import { useHistories } from './useHistories.ts';
 export function useForecast(
   { exerciseId, metric }: { exerciseId: string; metric: Metric },
   goal: GoalInput | null,
-  { exercises, bodyweightKg, savedEstimate, onReauth }: {
+  { exercises, bodyweightKg, level, savedEstimate, onReauth }: {
     /** Null while loading. */
     exercises: ExerciseSummary[] | null;
     /** Undefined while loading, null if unknown. */
     bodyweightKg: number | null | undefined;
+    /** The user's own number, if given. */
+    level: number | null;
     savedEstimate?: Estimate;
     onReauth: (e: Error) => void;
   },
@@ -26,7 +28,7 @@ export function useForecast(
   const related = useHistories(ids, onReauth);
 
   return useMemo(
-    () => draftForecast({ exerciseId, metric }, goal, { history, exercises, related, bodyweightKg, savedEstimate }),
-    [exerciseId, metric, goal, history, exercises, related, bodyweightKg, savedEstimate],
+    () => draftForecast({ exerciseId, metric }, goal, { history, exercises, related, bodyweightKg, level, savedEstimate }),
+    [exerciseId, metric, goal, history, exercises, related, bodyweightKg, level, savedEstimate],
   );
 }

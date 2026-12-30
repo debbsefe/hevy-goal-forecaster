@@ -5,10 +5,12 @@ export type { Metric };
 export type Confidence = 'good' | 'fair' | 'low';
 export type Verdict = 'on-track' | 'stretch' | 'unlikely' | 'stalled' | 'achieved' | 'missed';
 
-/** Where someone probably is with an exercise they've never logged, worked out from a related one. */
+/** Where someone probably is with an exercise they've never logged: worked out from a related one, or their own number. */
 export interface Estimate {
-  /** The related exercise's title. */
-  from: string;
+  /** The related exercise's title. With `typed`: the one the pace comes from, or none for a typical pace. */
+  from?: string;
+  /** `level` is the number the user gave as their best right now. */
+  typed?: true;
   level: number;
   /** Progress per week. */
   rate: number;
@@ -33,7 +35,7 @@ export interface GoalInput {
 
 /** Things worth telling the user about the forecast. */
 export type Note =
-  | { kind: 'estimated'; from: string; problem: ForecastError }
+  | { kind: 'estimated'; from?: string; typed?: true; problem: ForecastError }
   | { kind: 'little-data'; weeks: number; trendWeeks: number }
   /** `exercise`: the related one an estimate comes from, if it's that one that wasn't done lately. */
   | { kind: 'long-break'; days: number; exercise?: string }

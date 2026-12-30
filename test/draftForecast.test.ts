@@ -57,11 +57,43 @@ test('a saved estimate is used when none can be worked out', () => {
 test('a history that failed to load is reported as that', () => {
   assert.equal(draft({ related: { [BENCH]: failed } }).error, failed.error);
   assert.equal(draft({ history: failed }).error, failed.error);
-  assert.match(draft({ exercises: [] }).error, /No history yet/);
 });
 
-test('missing history is reported before the goal is complete', () => {
+test('with nothing related logged it asks for a number, before the goal is complete too', () => {
   const d = draftForecast(pushUp, null, { history: loaded(), exercises: [], related: {}, bodyweightKg: null, now: NOW });
-  assert.match(d.error, /No history yet/);
+  assert.deepEqual([d.asksLevel, d.error, d.result, d.problem], [true, '', null, 'no-history']);
   assert.equal(draftForecast({ exerciseId: '', metric: 'reps' }, null, { history: undefined, exercises, related: {}, bodyweightKg: null }).loading, false);
+});
+
+test('the number given makes a rough forecast at a typical pace', () => {
+  const d = draft({ exercises: [], related: {}, level: 10 });
+  assert.deepEqual([d.result?.current, d.result?.confidence, d.estimate], [10, 'low', { typed: true, level: 10, rate: 0.5 }]);
+  assert.equal(draft({ exercises: [], related: {}, level: 0 }).result?.current, 0); // no reps yet
+});
+
+test('a measure the table does not convert asks for a number, and takes the pace of the same muscle', () => {
+  const weighted = { exerciseId: PUSH_UP, metric: 'e1rm' as const };
+  assert.deepEqual(relatedIds(weighted, loaded(), exercises), [BENCH]);
+  const rising: History = loaded(...Array.from({ length: 6 }, (_, i) => ({ ...set(1, 100 - i), date: new Date(NOW - (7 * i + 1) * DAY).toISOString() })));
+  const d = draftForecast(weighted, { ...goal, metric: 'e1rm' }, { history: loaded(set(12, null)), exercises, related: { [BENCH]: rising }, bodyweightKg: null, level: 20, now: NOW });
+  assert.deepEqual([d.asksLevel, d.problem, d.estimate?.from], [true, 'no-weighted-sets', BENCH]);
+  assert.ok(Math.abs(d.estimate!.rate - 0.2) < 0.01); // 1% a week, of 20 kg
+});
+
+test('a custom exercise finds its pace by muscle; without a usable one it is typical', () => {
+  const custom: ExerciseSummary = { ...exercises[0], id: 'MINE', title: 'My Press', custom: true, lastDone: null };
+  const subject = { exerciseId: 'MINE', metric: 'e1rm' as const };
+  const all = [...exercises, custom];
+  assert.deepEqual(relatedIds(subject, loaded(), all), [BENCH]);
+  for (const history of [failed, loaded(set(5, 75))]) { // didn't load, or too little for a trend
+    const d = draftForecast(subject, { ...goal, metric: 'e1rm' }, { history: loaded(), exercises: all, related: { [BENCH]: history }, bodyweightKg: null, level: 40, now: NOW });
+    assert.deepEqual([d.error, d.estimate], ['', { typed: true, level: 40, rate: 0.3 }]);
+  }
+});
+
+test('a goal set on a number keeps it, with its pace, until the number changes', () => {
+  const typed: Estimate = { typed: true, from: 'Dips', level: 10, rate: 0.7 };
+  assert.equal(draft({ savedEstimate: typed, level: 10 }).estimate, typed); // though bench press could be converted
+  assert.equal(draft({ savedEstimate: typed, level: 12 }).estimate?.level, 12);
+  assert.ok(draft({ savedEstimate: typed, level: null }).asksLevel);
 });

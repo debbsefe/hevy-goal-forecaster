@@ -98,6 +98,9 @@ For an exercise you've never logged, `estimate.ts` picks the logged relative tha
 recent data, and converts its level and weekly progress. Going between weights and reps needs your body weight:
 it comes from your latest measurement in Hevy, or else the goal dialog asks for it and keeps it in the browser.
 
+With nothing to convert from (a custom exercise, or nothing related logged), the dialog asks for your best right now.
+The pace then comes from the closest exercise you've logged for the same muscle, or is a typical one.
+
 To update it after Hevy adds exercises:
 
 1. Sign in locally, save http://localhost:3000/api/exercises as `data/exercises.json` (git-ignored),

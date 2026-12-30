@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import type { HistorySet } from '../shared/api.ts';
-import { alternatives, DAY, estimateFrom, forecast, localDate, relativesOf, suggestTarget, WEEK, type Estimate, type Forecast, type GoalInput } from '../src/features/forecast/index.ts';
+import { alternatives, DAY, estimateFrom, estimateFromLevel, forecast, localDate, relativesOf, suggestTarget, WEEK, type Estimate, type Forecast, type GoalInput } from '../src/features/forecast/index.ts';
 import { chartHeadline, decisionText, estimateText, frequencyText, noteText, planShort } from '../src/lib/copy.ts';
 import { applyProgress, isUnchanged, mergeImported, readSavedGoals, sameEstimate, settleStart, startGoal } from '../src/features/goals/model/goals.ts';
 import { progressShare } from '../src/features/goals/model/progress.ts';
@@ -212,4 +212,12 @@ test('an estimate survives saving; a broken one is dropped', () => {
   const saved = startGoal({ ...goal, exerciseId: PUSH_UP }, { title: 'Push Up', currentLevel: 20, estimate, now: NOW });
   assert.deepEqual(readSavedGoals(JSON.parse(JSON.stringify([saved]))), [saved]);
   assert.equal(readSavedGoals([{ ...saved, estimate: { from: 'x', level: 'a lot', rate: 1 } }])[0].estimate, undefined);
+});
+
+test('a pace borrowed for reps is the same gain in strength, not the same share of the reps', () => {
+  const pullUps = [{ title: 'Pull Up', sets: weekly(6, (i) => ({ reps: 8 - i })) }]; // +1 a week
+  const at = (level: number) => estimateFromLevel(level, 'reps', pullUps, { now: NOW }).rate;
+  near(at(8), 1);
+  near(at(40), 70 / 38); // not 5 a week
+  near(at(0), 30 / 38); // someone without a rep yet gets a pace too
 });

@@ -1,7 +1,7 @@
 import { useMemo, useState } from 'react';
 import { suggestTarget } from '../../forecast/index.ts';
 import type { Account } from '../../account/hooks/useAccount.ts';
-import { activeGoalFor, emptyDraft, fromDraft, goalKey, isUnchanged, startGoal, toDraft, type Draft, type SavedGoal } from '../model/goals.ts';
+import { activeGoalFor, emptyDraft, fromDraft, goalKey, isUnchanged, readBest, startGoal, toDraft, type Draft, type SavedGoal } from '../model/goals.ts';
 import { useBodyweight } from './useBodyweight.ts';
 import { useForecast } from './useForecast.ts';
 
@@ -24,8 +24,10 @@ export function useGoalDialog({ open: { prefill, editing }, account, goals, onSa
   const bodyweight = useBodyweight(account.owner);
   const active = draft.exerciseId ? activeGoalFor(goals, draft) : null;
   const saved = [editing, active].find((g) => g && goalKey(g) === goalKey(draft));
+  // What's typed, or else what the saved goal was set on.
+  const best = draft.best ?? (saved?.estimate?.typed ? String(saved.estimate.level) : '');
   const forecast = useForecast(draft, goal, {
-    exercises: account.exercises, bodyweightKg: bodyweight.kg, savedEstimate: saved?.estimate, onReauth: account.signOut,
+    exercises: account.exercises, bodyweightKg: bodyweight.kg, level: readBest(best, draft.metric), savedEstimate: saved?.estimate, onReauth: account.signOut,
   });
   const { sets, estimate, usesBodyweight, result } = forecast;
 
@@ -43,5 +45,5 @@ export function useGoalDialog({ open: { prefill, editing }, account, goals, onSa
     onSave(startGoal(goal, { title, currentLevel: result.currentRaw, estimate: result.estimate, id: editing?.id }), replaced);
   }
 
-  return { draft, setDraft, bodyweight, suggestion, replaced, save, forecast };
+  return { draft, setDraft, best, bodyweight, suggestion, replaced, save, forecast };
 }
