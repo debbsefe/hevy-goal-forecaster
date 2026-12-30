@@ -86,6 +86,20 @@ On the free plan the server sleeps after ~15 idle minutes: the next visit takes 
 5. **Weekly targets.** From your level when you set the goal to the target, along the same curve. They stay put
    until you change the goal, and tick off once a set logged that week (Monday to Sunday) meets them.
 
+## Related exercises
+
+`data/exercise-relations.json` groups Hevy exercises into families of the same movement, with a
+factor that converts a level in one to an estimate for another (see `src/lib/forecast/relations.ts`).
+It was written with AI once, reviewed by hand and committed; the app makes no AI calls.
+
+To update it after Hevy adds exercises:
+
+1. Sign in locally, save http://localhost:3000/api/exercises as `data/exercises.json` (git-ignored),
+   then run `node --import tsx scripts/snapshot-library.ts data/exercises.json`.
+2. Add the new exercises to `data/exercise-relations.json` (by hand or with an AI assistant, given the
+   rules at the top of `relations.ts`), then review the numbers.
+3. `npm test` checks every id, title and number, and spot-checks common pairs.
+
 ## Layout
 
 ```
@@ -115,7 +129,8 @@ src/pages/             SignedIn (goals, their progress, dialogs) shows one of Ho
 src/components/        UI pieces: navigation, goal dialogs, exercise picker, weekly targets, chart (SVG), plan
 src/components/ui/     shadcn/ui components, copied in with `npx shadcn add <name>`
 src/hooks/             account, address, saved goals, exercise histories, and the forecasts made from them
-src/lib/forecast/      forecast logic, pure and tested: forecast, history, trend, plan, suggest, metrics (per-measure rules), dates
+src/lib/forecast/      forecast logic, pure and tested: forecast, history, trend, plan, suggest, metrics (per-measure rules), dates,
+                       relations (related exercises and level conversion)
 src/lib/covers.ts      the picture on a goal: ours, picked by exercise, or the user's photo (kept in the browser)
 src/lib/goals.ts       what a goal is: starting, changing and reading saved ones
 src/lib/progress.ts    questions across all goals: which are active, reached or need a decision
@@ -125,5 +140,7 @@ src/lib/copy.ts        the words for forecast notes, plans and errors
 src/assets/covers/     goal pictures, rendered for this app
 src/styles.css         Tailwind and the theme: colours for light and dark
 shared/api.ts          types for what the API sends; used by server and client
+data/                  exercise-library.json (Hevy's templates), exercise-relations.json (related exercises)
+scripts/               snapshot-library.ts: refresh data/exercise-library.json
 test/                  node:test tests: forecast, plan, goals, progress, sessions, OAuth flow against a fake Hevy
 ```
