@@ -1,10 +1,11 @@
 import { useMemo, useState } from 'react';
 import { suggestTarget } from '../lib/forecast/index.ts';
 import { activeGoalFor, emptyDraft, fromDraft, goalKey, isUnchanged, startGoal, toDraft, type Draft, type SavedGoal } from '../lib/goals.ts';
-import { ESTIMATE_REASONS, estimateSource } from '../lib/copy.ts';
+import { ESTIMATE_REASONS, estimateText } from '../lib/copy.ts';
 import { fmt, niceDate } from '../lib/format.ts';
 import { useBodyweight } from '../hooks/useBodyweight.ts';
 import { useForecast } from '../hooks/useForecast.ts';
+import { PROVIDER } from '../../shared/provider.ts';
 import type { Account } from '../hooks/useAccount.ts';
 import { Button } from './ui/button.tsx';
 import { Input } from './ui/input.tsx';
@@ -61,7 +62,7 @@ export default function GoalDialog({ open: { prefill, editing }, account, goals,
         <DialogTitle>{editing ? 'Change goal' : 'New goal'}</DialogTitle>
         <DialogDescription className="sr-only">Pick an exercise, a target and a date to see whether it’s realistic.</DialogDescription>
         <GoalForm exercises={account.exercises} value={draft} onChange={setDraft} onSubmit={save}>
-          {usesBodyweight && (
+          {usesBodyweight && bodyweight.synced === null && (
             <label className="grid gap-2 text-sm font-medium">
               Your body weight (kg)
               <Input type="number" inputMode="decimal" min={bodyweight.min} max={bodyweight.max} step="any" required={needsBodyweight}
@@ -73,7 +74,7 @@ export default function GoalDialog({ open: { prefill, editing }, account, goals,
           )}
           {suggestion && (
             <p className="text-sm text-muted-foreground">
-              {estimate ? <>{problem && problem !== 'no-history' && `${ESTIMATE_REASONS[problem]} `}Estimated from your {estimateSource(estimate)}: about {fmt(suggestion.current, draft.metric)} now.</> : <>You’re at about {fmt(suggestion.current, draft.metric)} now.</>}{' '}
+              {estimate ? <>{problem && problem !== 'no-history' && `${ESTIMATE_REASONS[problem]} `}{estimateText(estimate, draft.metric)}{usesBodyweight && bodyweight.synced !== null && ` Uses your body weight in ${PROVIDER}, ${bodyweight.synced} kg.`}</> : <>You’re at about {fmt(suggestion.current, draft.metric)} now.</>}{' '}
               {String(suggestion.target) !== draft.target && (
                 <button type="button" className="font-medium text-foreground underline underline-offset-4" onClick={() => setDraft({ ...draft, target: String(suggestion.target) })}>
                   Try {fmt(suggestion.target, draft.metric)}

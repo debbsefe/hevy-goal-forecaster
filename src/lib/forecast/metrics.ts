@@ -30,6 +30,9 @@ export interface MetricRules {
   maxEstimate: number;
 }
 
+/** A level as it's shown. An estimate can be below zero reps: strength still missing for the first one. */
+export const shownLevel = (value: number, metric: Metric) => Math.max(0, METRICS[metric].round(value));
+
 export const METRICS: Record<Metric, MetricRules> = {
   reps: {
     unit: 'reps',
@@ -38,7 +41,7 @@ export const METRICS: Record<Metric, MetricRules> = {
     valueOf: (s) => s.reps,
     typicalRate: (current) => Math.min(2, Math.max(0.5, current * 0.05)),
     plan: (value) => {
-      const top = Math.round(value);
+      const top = shownLevel(value, 'reps');
       return { metric: 'reps', top, backOff: Math.max(1, Math.round(top * 0.65)) }; // 1 max set, then ~65%
     },
     doneAt: Math.round,

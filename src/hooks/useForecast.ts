@@ -15,7 +15,8 @@ export function useForecast(
   { exercises, bodyweightKg, savedEstimate, onReauth }: {
     /** Null while loading. */
     exercises: ExerciseSummary[] | null;
-    bodyweightKg: number | null;
+    /** Undefined while loading, null if unknown. */
+    bodyweightKg: number | null | undefined;
     savedEstimate?: Estimate;
     onReauth: (e: Error) => void;
   },

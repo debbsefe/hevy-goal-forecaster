@@ -12,7 +12,7 @@ const base = (srv: Server) => `http://127.0.0.1:${(srv.address() as { port: numb
 // ----- fake Hevy -----
 const hevy = {
   tokenCalls: [] as Record<string, string>[], apiAuth: [] as (string | undefined)[], calls: [] as string[],
-  events: [] as unknown[], templatesForbidden: false, templatesMissingPage: false, refreshFails: false, refreshDown: false, expiresIn: 3600, n: 0, users: 0,
+  events: [] as unknown[], weights: [] as { date: string; weight_kg: number | null }[][], weightsForbidden: false, templatesForbidden: false, templatesMissingPage: false, refreshFails: false, refreshDown: false, expiresIn: 3600, n: 0, users: 0,
 };
 let hevySrv: Server, appSrv: Server, APP: string;
 
@@ -58,6 +58,11 @@ await (async () => {
           { id: 'T3', title: 'Running', type: 'distance_duration', primary_muscle_group: 'cardio', equipment: 'none' },
         ];
         return json(200, { page, page_count: 2, exercise_templates: page === 1 ? all.slice(0, 2) : all.slice(2) });
+      }
+      if (url.startsWith('/v1/body_measurements')) {
+        if (hevy.weightsForbidden) return json(403, { error: 'forbidden' });
+        const page = Number(new URL(url, 'http://x').searchParams.get('page'));
+        return json(200, { page, page_count: hevy.weights.length, body_measurements: hevy.weights[page - 1] ?? [] });
       }
       if (url.startsWith('/v1/workouts/events')) return json(200, { page: 1, page_count: 1, events: hevy.events });
       if (url.startsWith('/v1/workouts') && req.headers.authorization === 'Bearer na2') {
@@ -332,4 +337,33 @@ test('a missing library page is not cached: the list falls back to history and r
   assert.deepEqual(partial.map((e: { title: string }) => e.title), ['Push Up'], 'history only, not a half library');
   const full = await (await c('/api/exercises')).json();
   assert.deepEqual(full.map((e: { title: string }) => e.title), ['Push Up', 'Bench Press (Barbell)']);
+});
+
+test('/api/bodyweight is the latest weight, whichever way the pages are sorted, and is cached', async () => {
+  const old = [{ date: '2025-01-01', weight_kg: 80 }], middle = [{ date: '2026-01-01', weight_kg: 75 }];
+  const recent = [{ date: '2026-12-20', weight_kg: null }, { date: '2026-12-01', weight_kg: 71.5 }]; // the last entry has no weight
+  for (const pages of [[old, middle, recent], [recent, middle, old]]) {
+    const c = client();
+    await signIn(c);
+    hevy.weights = pages;
+    const before = hevy.calls.length;
+    assert.deepEqual(await (await c('/api/bodyweight')).json(), { kg: 71.5 });
+    await c('/api/bodyweight');
+    assert.equal(hevy.calls.length - before, 2, 'first and last page, once');
+  }
+  hevy.weights = [];
+});
+
+test('without the body weight permission the answer is null, the user stays signed in, and it is asked again', async () => {
+  const c = client();
+  await signIn(c);
+  hevy.weightsForbidden = true;
+  const r = await c('/api/bodyweight');
+  hevy.weightsForbidden = false;
+  assert.deepEqual([r.status, await r.json()], [200, { kg: null }]);
+  assert.equal((await (await c('/api/status')).json()).mode, 'oauth');
+  hevy.weights = [[{ date: '2026-12-01', weight_kg: 70 }]];
+  assert.deepEqual(await (await c('/api/bodyweight')).json(), { kg: 70 });
+  hevy.weights = [];
+  assert.equal((await client()('/api/bodyweight')).status, 401);
 });

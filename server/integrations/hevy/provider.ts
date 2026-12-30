@@ -4,9 +4,10 @@
 import { AppError } from '../../errors.ts';
 import type { Page, WorkoutProvider, Workout, WorkoutChange, ExerciseTemplate } from '../../services/provider.ts';
 import type { HevyApi } from './api.ts';
-import type { EventsPage, HevyExerciseTemplate, HevyWorkout, TemplatesPage, WorkoutsPage } from './types.ts';
+import type { EventsPage, HevyExerciseTemplate, HevyWorkout, MeasurementsPage, TemplatesPage, WorkoutsPage } from './types.ts';
 
 const WORKOUTS_PER_PAGE = 10;  // Hevy's maximum
+const MEASUREMENTS_PER_PAGE = 10; // Hevy's maximum
 const TEMPLATES_PER_PAGE = 100; // Hevy's maximum
 
 export function createHevyProvider(api: HevyApi): WorkoutProvider {
@@ -32,6 +33,13 @@ export function createHevyProvider(api: HevyApi): WorkoutProvider {
       // A missing page would leave a partial library: fail, so callers don't keep it.
       if (!data) throw new AppError('provider_error', { detail: `exercise templates page ${page} not found` });
       return { items: (data.exercise_templates ?? []).map(toTemplate), pageCount: data.page_count || 0 };
+    },
+
+    async bodyweights(session, page) {
+      const data = await api.get<MeasurementsPage>(`/v1/body_measurements?page=${page}&pageSize=${MEASUREMENTS_PER_PAGE}`, session, { cache: false });
+      if (!data) return empty;
+      const items = (data.body_measurements ?? []).flatMap((m) => (m.weight_kg ? [{ date: m.date, kg: m.weight_kg }] : []));
+      return { items, pageCount: data.page_count || 0 };
     },
 
     async keyOwner() {

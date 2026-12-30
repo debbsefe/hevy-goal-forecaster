@@ -34,7 +34,8 @@ export function draftForecast({ exerciseId, metric }: Subject, goal: GoalInput |
   /** Null while loading. */
   exercises: ExerciseSummary[] | null;
   related: Record<string, History | undefined>;
-  bodyweightKg: number | null;
+  /** Undefined while loading, null if unknown. */
+  bodyweightKg: number | null | undefined;
   /** The one a saved goal for this exercise and measure rests on: used when none can be worked out. */
   savedEstimate?: Estimate;
   now?: number;
@@ -56,6 +57,7 @@ export function draftForecast({ exerciseId, metric }: Subject, goal: GoalInput |
 
   const logged = ids.flatMap((id) => (related[id]?.sets ? [{ id, sets: related[id].sets }] : []));
   const { estimate: worked, usesBodyweight } = estimateFrom(exerciseId, metric, logged, { bodyweightKg, now });
+  if (usesBodyweight && bodyweightKg === undefined) return { ...nothing, sets, problem, loading: true };
   const estimate = worked ?? savedEstimate ?? null;
   if (estimate) return { ...nothing, sets, problem, estimate, usesBodyweight, result: run(estimate) };
   if (usesBodyweight && !bodyweightKg) return { ...nothing, sets, problem, usesBodyweight, needsBodyweight: true };

@@ -1,8 +1,8 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import type { HistorySet } from '../shared/api.ts';
-import { DAY, estimateFrom, forecast, localDate, relativesOf, suggestTarget, WEEK, type Estimate, type Forecast, type GoalInput } from '../src/lib/forecast/index.ts';
-import { chartHeadline, decisionText, frequencyText, noteText } from '../src/lib/copy.ts';
+import { alternatives, DAY, estimateFrom, forecast, localDate, relativesOf, suggestTarget, WEEK, type Estimate, type Forecast, type GoalInput } from '../src/lib/forecast/index.ts';
+import { chartHeadline, decisionText, estimateText, frequencyText, noteText, planShort } from '../src/lib/copy.ts';
 import { applyProgress, isUnchanged, mergeImported, readSavedGoals, sameEstimate, settleStart, startGoal } from '../src/lib/goals.ts';
 import { progressShare } from '../src/lib/progress.ts';
 import { RELATIONS } from '../src/lib/forecast/relations.ts';
@@ -63,9 +63,21 @@ test('no estimate from unrelated or empty histories, or in a measure the table d
   assert.ok(relativesOf(INCLINE, 'e1rm').includes(BENCH) && !relativesOf(INCLINE, 'e1rm').includes(INCLINE));
 });
 
-test('a level that converts to less than one rep gives no estimate', () => {
-  const weak = weekly(4, () => single(20));
-  assert.deepEqual(estimateFrom(PUSH_UP, 'reps', [{ id: BENCH, sets: weak }], { now: NOW, bodyweightKg: 100 }), { estimate: null, usesBodyweight: true });
+test('someone short of the first rep can still set a goal, and sees no negative numbers', () => {
+  const pulldown = weekly(8, (i) => single(50 - i)); // 50 kg, +1 a week; a pull-up at 70 kg takes about 58
+  const { estimate: e } = estimateFrom(idOf('Pull Up'), 'reps', [{ id: idOf('Lat Pulldown (Cable)'), sets: pulldown }], { now: NOW, bodyweightKg: 70 });
+  assert.ok(e && e.level < 0 && e.rate > 0);
+  const deadline = localDate(NOW + 26 * WEEK);
+  const suggested = suggestTarget([], 'reps', deadline, { now: NOW, estimate: e })!;
+  assert.ok(suggested.current === 0 && suggested.target >= 1);
+  const saved = startGoal({ exerciseId: 'P', metric: 'reps', target: suggested.target, deadline }, { title: 'Pull Up', currentLevel: e.level, estimate: e, now: NOW - WEEK });
+  const f = run([], saved);
+  assert.deepEqual([f.verdict, f.current, f.thisWeek?.value], ['on-track', 0, 0]);
+  assert.ok(f.checkpoints.every((c) => c.value >= 0) && f.checkpoints.at(-1)!.value === suggested.target && f.tracking!.expected >= 0);
+  assert.equal(planShort(f.thisWeek!.plan), 'Build-up sets');
+  assert.match(estimateText(e, 'reps'), /not at your first rep yet/);
+  const soon = run([], { ...saved, target: 5, deadline: localDate(NOW + 2 * WEEK) });
+  assert.equal(alternatives(soon).target, null); // not "lower it to 0 reps"
 });
 
 test('being stuck on the related exercise gives a typical pace, not a stalled goal', () => {

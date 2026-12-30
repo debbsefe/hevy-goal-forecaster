@@ -52,7 +52,7 @@ export function estimateFrom(
     if (usesBodyweight && !bodyweightKg) return { estimate: null, usesBodyweight };
     const convert = (v: number) => convertLevel(member, self, v, bodyweightKg ?? undefined);
     const start = convert(level);
-    if (start === null || start < 1) continue; // not one rep yet: nothing to build a plan on
+    if (start === null) continue;
     // A week's progress, converted: +1% on a bench press isn't +1% push-ups.
     const gain = convert(level + rate)! - start;
     // Being stuck on one exercise doesn't mean being stuck on a new one.

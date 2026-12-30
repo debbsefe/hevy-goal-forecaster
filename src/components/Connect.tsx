@@ -25,7 +25,7 @@ export default function Connect({ authResult, error }: { authResult: string | nu
         <Card className="gap-4 p-5 shadow-none">
           {message && <Notice tone="bad">{message}</Notice>}
           <Button asChild size="lg"><a href="/auth/login">Connect with {PROVIDER}</a></Button>
-          <p className="text-sm text-muted-foreground">It only reads your workouts. Nothing in your {PROVIDER} account is changed.</p>
+          <p className="text-sm text-muted-foreground">It only reads your workouts, exercises and body weight. Nothing in your {PROVIDER} account is changed.</p>
         </Card>
       </main>
     </div>

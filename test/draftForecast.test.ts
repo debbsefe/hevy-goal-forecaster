@@ -41,7 +41,7 @@ test('without one it is estimated, once body weight is known', () => {
 });
 
 test('it is loading, not missing, until the exercises and related histories are in', () => {
-  for (const over of [{ history: undefined }, { exercises: null }, { related: {} }]) {
+  for (const over of [{ history: undefined }, { exercises: null }, { related: {} }, { bodyweightKg: undefined }]) {
     const d = draft({ ...over, savedEstimate: saved });
     assert.deepEqual([d.loading, d.error, d.result], [true, '', null]);
   }

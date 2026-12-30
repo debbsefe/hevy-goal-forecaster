@@ -2,7 +2,7 @@
 import type { HistorySet } from '../../../shared/api.ts';
 import { deadlineEnd, WEEK } from './dates.ts';
 import { levelFrom, project } from './level.ts';
-import { METRICS } from './metrics.ts';
+import { METRICS, shownLevel } from './metrics.ts';
 import type { Estimate, Forecast, Metric } from './types.ts';
 
 export interface TargetSuggestion { current: number; target: number }
@@ -20,9 +20,9 @@ export function suggestTarget(
   const logged = levelFrom(sets, metric, now);
   const current = logged?.current ?? estimate?.level, rate = logged?.rate ?? estimate?.rate;
   if (current === undefined || rate === undefined) return null;
-  const { round, targetStep } = METRICS[metric];
+  const { targetStep } = METRICS[metric];
   const projected = project(current, rate, (deadlineEnd(deadline) - now) / WEEK);
-  return { current: round(current), target: Math.max(roundDown(current, metric) + targetStep, roundDown(projected, metric)) };
+  return { current: shownLevel(current, metric), target: Math.max(targetStep, roundDown(current, metric) + targetStep, roundDown(projected, metric)) };
 }
 
 export interface Alternatives {
@@ -36,5 +36,5 @@ export interface Alternatives {
 export function alternatives(r: Forecast): Alternatives {
   if (r.verdict === 'on-track' || r.verdict === 'achieved') return { target: null, deadline: null };
   const target = roundDown(r.projectedRaw, r.metric);
-  return { target: target > r.currentRaw && target < r.target ? target : null, deadline: r.etaDate };
+  return { target: target > Math.max(0, r.currentRaw) && target < r.target ? target : null, deadline: r.etaDate };
 }

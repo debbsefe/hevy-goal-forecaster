@@ -1,4 +1,4 @@
-import { METRICS, type Forecast } from '../lib/forecast/index.ts';
+import { shownLevel, type Forecast } from '../lib/forecast/index.ts';
 import { progressShare, shareOfGoal } from '../lib/progress.ts';
 import type { SavedGoal } from '../lib/goals.ts';
 import { fmt, fmtCurrent } from '../lib/format.ts';
@@ -7,7 +7,7 @@ import { Progress } from './ui/progress.tsx';
 /** How much of the way from the starting level to the target is done, with a mark where the plan says you'd be. */
 export default function GoalBar({ goal, result: r }: { goal: SavedGoal; result: Forecast }) {
   const planned = r.tracking?.expected;
-  const start = fmt(METRICS[goal.metric].round(goal.baseline), goal.metric);
+  const start = fmt(shownLevel(goal.baseline, goal.metric), goal.metric);
   const label = `${goal.title}: ${fmtCurrent(r)} now, from ${start} to ${fmt(goal.target, goal.metric)}`;
   return (
     <div className="grid gap-2">

@@ -9,7 +9,7 @@ import type { HistorySet } from '../../../shared/api.ts';
 import { DAY, deadlineEnd, localDate, WEEK } from './dates.ts';
 import { currentLevel, sessionValues } from './history.ts';
 import { levelFrom, project, type Level } from './level.ts';
-import { METRICS } from './metrics.ts';
+import { shownLevel } from './metrics.ts';
 import { checkpoints, pathFor, tracking, weekTarget } from './plan.ts';
 import { gainCurve, TREND_WEEKS } from './trend.ts';
 import type { Forecast, ForecastError, GoalInput, LastSession, Metric, Note, Point, Verdict } from './types.ts';
@@ -25,7 +25,6 @@ const NOTHING_LOGGED = { sessions: [], weekly: [], fit: null, confidence: 'low',
 
 export function forecast(sets: HistorySet[], goal: GoalInput, now = Date.now()): Forecast | { error: ForecastError } {
   const { metric, target } = goal;
-  const rules = METRICS[metric];
   const problem = historyProblem(sets, metric);
   const logged = levelFrom(sets, metric, now);
   const estimate = problem ? goal.estimate ?? null : null;
@@ -54,9 +53,9 @@ export function forecast(sets: HistorySet[], goal: GoalInput, now = Date.now()):
   if (rate <= 0 && confidence !== 'low') notes.push({ kind: 'flat' });
 
   return {
-    metric, target, current: rules.round(current), currentRaw: current,
+    metric, target, current: shownLevel(current, metric), currentRaw: current,
     rate, confidence, weeksLeft, neededRate, reachedOn,
-    projected: rules.round(projected), projectedRaw: projected,
+    projected: shownLevel(projected, metric), projectedRaw: projected,
     verdict: reachedOn ? 'achieved' : verdictFor({ current, target, projected, rate, weeksLeft, estimated: estimate !== null }),
     etaDate: eta != null ? localDate(now + eta * WEEK) : null,
     sessions, weekly, fit, daysSinceLast, notes,

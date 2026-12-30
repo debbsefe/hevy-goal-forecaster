@@ -1,5 +1,5 @@
 // The words for what forecast.ts returns as data. Change wording here, not in the maths.
-import { daysSince, LONG_BREAK_DAYS, METRICS, type Estimate, type Forecast, type ForecastError, type GoalInput, type Note, type Plan, type Verdict } from './forecast/index.ts';
+import { daysSince, LONG_BREAK_DAYS, METRICS, shownLevel, type Estimate, type Forecast, type ForecastError, type GoalInput, type Metric, type Note, type Plan, type Verdict } from './forecast/index.ts';
 import { fmt, fmtCurrent, niceDate } from './format.ts';
 import { PROVIDER } from '../../shared/provider.ts';
 
@@ -21,8 +21,14 @@ export const ESTIMATE_REASONS: Record<ForecastError, string> = {
 export const PROBABLY_REACHED = 'You can probably do this already. Log a set to find out, or aim higher.';
 
 /** The exercise an estimate comes from, with its date if that was a while ago. */
-export const estimateSource = ({ from, lastDone }: Estimate) =>
+const estimateSource = ({ from, lastDone }: Estimate) =>
   lastDone && daysSince(lastDone) > LONG_BREAK_DAYS ? `${from} (last done ${niceDate(lastDone)})` : from;
+
+/** Where the level comes from while a goal is being set. */
+export const estimateText = (estimate: Estimate, metric: Metric) =>
+  metric === 'reps' && shownLevel(estimate.level, metric) < 1
+    ? `Going by your ${estimateSource(estimate)}, you’re not at your first rep yet.`
+    : `Estimated from your ${estimateSource(estimate)}: about ${fmt(shownLevel(estimate.level, metric), metric)} now.`;
 
 export const STORAGE_ERROR = 'Couldn’t save in this browser, its storage may be full. Remove a goal or use one of our photos, then try again.';
 
@@ -85,11 +91,13 @@ export function planText(p: Plan): string {
 
 /** The plan's main set in a few words. */
 export function planShort(p: Plan): string {
-  return p.metric === 'reps' ? `${p.top} reps` : `${p.kgFor5} kg × 5`;
+  if (p.metric === 'reps' && p.top < 1) return 'Build-up sets';
+  return p.metric === 'reps' ? fmt(p.top, 'reps') : `${p.kgFor5} kg × 5`;
 }
 
 /** What goes with that set. */
 export function planDetail(p: Plan): string {
+  if (p.metric === 'reps' && p.top < 1) return 'Assisted or slow-lowering reps, 3 sets of 5';
   return p.metric === 'reps' ? `In one set, then 3 sets of ${p.backOff}` : `Or ${p.kgFor3} kg × 3, then 3 sets at ~85%`;
 }
 

@@ -4,6 +4,7 @@ import type { Sessions } from './services/sessions.ts';
 import type { Login } from './services/login.ts';
 import type { WorkoutStore } from './services/workouts.ts';
 import type { createExerciseLibrary } from './services/exercises.ts';
+import type { BodyweightStore } from './services/bodyweight.ts';
 import type { Account } from './services/account.ts';
 
 export interface AppConfig extends HevyConfig {
@@ -21,5 +22,6 @@ export interface AppContext {
   login: Login;
   account: Account;
   workouts: WorkoutStore;
+  bodyweight: BodyweightStore;
   exercises: ReturnType<typeof createExerciseLibrary>;
 }

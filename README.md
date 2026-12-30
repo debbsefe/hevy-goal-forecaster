@@ -26,14 +26,15 @@ With neither configured, the server stops and says what to set.
 ### Connect real Hevy accounts (OAuth)
 
 1. On [developers.hevy.com](https://developers.hevy.com) → **OAuth apps**, create an app with
-   - scope: `read-workout`
+   - scopes: `read-workout`, `read-exercise` and `read-body-measurement` (chosen when the app is created)
    - redirect URI: `http://localhost:3000/auth/callback` (and your public URL's `/auth/callback` once hosted)
 2. Copy `.env.example` to `.env` and fill in `HEVY_CLIENT_ID`, `HEVY_CLIENT_SECRET` and `APP_URL`
    (`APP_URL` must match the redirect URI's base).
 3. Restart `npm run dev`. Visitors see **Connect with Hevy**.
 
 The app works for up to 10 Hevy accounts straight away; Hevy reviews it before it opens to everyone.
-It only reads your workouts (scope `read-workout`); nothing in your Hevy account is changed.
+It only reads your workouts, exercises and body weight; nothing in your Hevy account is changed. Without `read-exercise`
+the picker lists only what you've done; without `read-body-measurement` the app asks for your body weight when it needs it.
 
 How it's wired: the browser only gets an HttpOnly session cookie. Access and refresh tokens stay on the server,
 access tokens are refreshed a minute before they expire (each refresh token is single-use and comes back rotated),
@@ -95,7 +96,7 @@ It was written with AI once, reviewed by hand and committed; the app makes no AI
 
 For an exercise you've never logged, `estimate.ts` picks the logged relative that is most alike and has the most
 recent data, and converts its level and weekly progress. Going between weights and reps needs your body weight:
-the goal dialog asks for it and keeps it in the browser.
+it comes from your latest measurement in Hevy, or else the goal dialog asks for it and keeps it in the browser.
 
 To update it after Hevy adds exercises:
 
@@ -123,6 +124,7 @@ server/                          layered: routes -> services -> integrations; se
   services/sessions.ts           cookie sessions (tokens stay server-side)
   services/userCache.ts          one value per user in memory: freshness, size cap, one load at a time
   services/workouts.ts           each user's workouts in memory; after the first fetch only asks for changes
+  services/bodyweight.ts         the user's latest body weight, for estimates
   services/exercises.ts          every exercise you can pick: the library + custom ones, merged with your history
   integrations/hevy/auth.ts      Hevy OAuth (LoginProvider): consent URL, code -> tokens, refresh before they expire
   integrations/hevy/api.ts       Hevy API calls (personal key or OAuth token), error mapping, response cache
