@@ -1,27 +1,32 @@
 import { useMemo } from 'react';
-import { forecast, historyProblem, type GoalInput, type Metric } from '../lib/forecast/index.ts';
-import { FORECAST_ERRORS } from '../lib/copy.ts';
+import type { ExerciseSummary } from '../../shared/api.ts';
+import type { Estimate, GoalInput, Metric } from '../lib/forecast/index.ts';
+import { draftForecast, relatedIds, type DraftForecast } from '../lib/draftForecast.ts';
 import { useHistories } from './useHistories.ts';
 
 /**
- * Forecasts a goal while it's being set. The forecast is plain code, so it updates at once when the
- * target or date changes; only a different exercise loads again. `goal` is null while it's still
- * being filled in; missing history is reported even then.
+ * Forecasts a goal while it's being set: loads the histories it needs, draftForecast.ts does the rest.
+ * That is plain code, so it updates at once when the target or date changes; only a different exercise
+ * loads again. `goal` is null while it's still being filled in; missing history is reported even then.
  */
 export function useForecast(
   { exerciseId, metric }: { exerciseId: string; metric: Metric },
   goal: GoalInput | null,
-  onReauth: (e: Error) => void,
-) {
+  { exercises, bodyweightKg, savedEstimate, onReauth }: {
+    /** Null while loading. */
+    exercises: ExerciseSummary[] | null;
+    /** Undefined while loading, null if unknown. */
+    bodyweightKg: number | null | undefined;
+    savedEstimate?: Estimate;
+    onReauth: (e: Error) => void;
+  },
+): DraftForecast {
   const history = useHistories([exerciseId], onReauth)[exerciseId];
-  const sets = history?.sets ?? null;
-  const problem = useMemo(() => sets && historyProblem(sets, metric), [sets, metric]);
-  const outcome = useMemo(() => (sets && goal ? forecast(sets, goal) : null), [sets, goal]);
+  const ids = useMemo(() => relatedIds({ exerciseId, metric }, history, exercises), [exerciseId, metric, history, exercises]);
+  const related = useHistories(ids, onReauth);
 
-  return {
-    sets,
-    result: outcome && !('error' in outcome) ? outcome : null,
-    error: history?.error || (problem ? FORECAST_ERRORS[problem] : ''),
-    loading: Boolean(exerciseId) && !history,
-  };
+  return useMemo(
+    () => draftForecast({ exerciseId, metric }, goal, { history, exercises, related, bodyweightKg, savedEstimate }),
+    [exerciseId, metric, goal, history, exercises, related, bodyweightKg, savedEstimate],
+  );
 }

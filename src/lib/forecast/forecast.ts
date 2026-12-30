@@ -1,61 +1,69 @@
 // The forecast for one goal. Method, kept simple and explainable:
 // 1. One number per session, best per week (history.ts).
-// 2. A straight trend through the last 8 weeks gives a rate per week (trend.ts); with under 3 weeks
-//    of data, a typical rate for the measure instead (metrics.ts), at low confidence.
+// 2. The level now, and a rate per week from a straight trend through the last 8 weeks (level.ts);
+//    with under 3 weeks of data, a typical rate for the measure (metrics.ts), at low confidence.
+//    With no history at all, level and rate come from a related exercise, if given (estimate.ts).
 // 3. The rate is projected to the deadline with progress slowing over time (gainCurve).
 // 4. The verdict compares that projection with the target.
 import type { HistorySet } from '../../../shared/api.ts';
 import { DAY, deadlineEnd, localDate, WEEK } from './dates.ts';
-import { sessionValues, weeklyBests } from './history.ts';
-import { METRICS } from './metrics.ts';
+import { currentLevel, sessionValues } from './history.ts';
+import { levelFrom, project, type Level } from './level.ts';
+import { shownLevel } from './metrics.ts';
 import { checkpoints, pathFor, tracking, weekTarget } from './plan.ts';
-import { gainCurve, linearFit, TREND_WEEKS } from './trend.ts';
-import type { Confidence, Forecast, ForecastError, GoalInput, LastSession, Metric, Note, Point, Verdict } from './types.ts';
+import { gainCurve, TREND_WEEKS } from './trend.ts';
+import type { Forecast, ForecastError, GoalInput, LastSession, Metric, Note, Point, Verdict } from './types.ts';
 
 /** Share of the gap the projection must cover for "stretch" rather than "unlikely". */
 const STRETCH_SHARE = 0.7;
+/** Days without training after which a level may no longer hold. */
+export const LONG_BREAK_DAYS = 21;
+
+export const daysSince = (day: string, now = Date.now()) => Math.floor((now - Date.parse(`${day}T12:00:00`)) / DAY);
+
+const NOTHING_LOGGED = { sessions: [], weekly: [], fit: null, confidence: 'low', recentWeeks: 0 } satisfies Partial<Level>;
 
 export function forecast(sets: HistorySet[], goal: GoalInput, now = Date.now()): Forecast | { error: ForecastError } {
   const { metric, target } = goal;
-  const rules = METRICS[metric];
   const problem = historyProblem(sets, metric);
-  if (problem) return { error: problem };
-  const sessions = sessionValues(sets, metric);
+  const logged = levelFrom(sets, metric, now);
+  const estimate = problem ? goal.estimate ?? null : null;
+  if (problem && !estimate) return { error: problem };
+  const { sessions, weekly, fit, confidence, recentWeeks } = logged ?? NOTHING_LOGGED;
 
-  const last = sessions[sessions.length - 1];
-  const daysSinceLast = Math.floor((now - last.t) / DAY);
-  const current = currentLevel(sessions);
-
-  const weekly = weeklyBests(sessions, now);
-  const recent = weekly.filter((p) => p.x > -TREND_WEEKS);
-  const fit = recent.length >= 3 ? linearFit(recent) : null;
-  const rate = fit ? fit.slope : rules.typicalRate(current);
-  const confidence: Confidence = !fit ? 'low' : recent.length >= 6 ? 'good' : 'fair';
+  const last = sessions.at(-1);
+  const daysSinceLast = last ? Math.floor((now - last.t) / DAY) : null;
+  const current = logged ? logged.current : estimate!.level;
+  const rate = logged ? logged.rate : estimate!.rate;
 
   const weeksLeft = Math.max(0, (deadlineEnd(goal.deadline) - now) / WEEK);
-  const projected = current + Math.max(0, rate) * gainCurve(weeksLeft);
+  const projected = project(current, rate, weeksLeft);
   const neededRate = weeksLeft > 0 ? Math.max(0, target - current) / gainCurve(weeksLeft) : Infinity;
   const eta = weeksToReach(current, target, rate);
 
-  const reachedOn = goal.reachedOn ?? firstReached(sessions, current, goal);
+  const reachedOn = goal.reachedOn ?? (estimate ? null : firstReached(sessions, current, goal)); // only a logged set counts
   const path = pathFor(current, goal, now);
 
   const notes: Note[] = [];
-  if (confidence === 'low') notes.push({ kind: 'little-data', weeks: recent.length, trendWeeks: TREND_WEEKS });
-  if (daysSinceLast > 21) notes.push({ kind: 'long-break', days: daysSinceLast });
+  if (estimate && problem) notes.push({ kind: 'estimated', from: estimate.from, problem });
+  else if (confidence === 'low') notes.push({ kind: 'little-data', weeks: recentWeeks, trendWeeks: TREND_WEEKS });
+  const relatedDays = estimate?.lastDone ? daysSince(estimate.lastDone, now) : 0;
+  if (estimate && relatedDays > LONG_BREAK_DAYS) notes.push({ kind: 'long-break', days: relatedDays, exercise: estimate.from });
+  if (daysSinceLast !== null && daysSinceLast > LONG_BREAK_DAYS) notes.push({ kind: 'long-break', days: daysSinceLast });
   if (rate <= 0 && confidence !== 'low') notes.push({ kind: 'flat' });
 
   return {
-    metric, target, current: rules.round(current), currentRaw: current,
+    metric, target, current: shownLevel(current, metric), currentRaw: current,
     rate, confidence, weeksLeft, neededRate, reachedOn,
-    projected: rules.round(projected), projectedRaw: projected,
-    verdict: reachedOn ? 'achieved' : verdictFor({ current, target, projected, rate, weeksLeft }),
+    projected: shownLevel(projected, metric), projectedRaw: projected,
+    verdict: reachedOn ? 'achieved' : verdictFor({ current, target, projected, rate, weeksLeft, estimated: estimate !== null }),
     etaDate: eta != null ? localDate(now + eta * WEEK) : null,
     sessions, weekly, fit, daysSinceLast, notes,
     checkpoints: reachedOn ? [] : checkpoints(path, metric, now),
     thisWeek: reachedOn ? null : weekTarget(path, metric, sessions, now),
     tracking: tracking(current, goal, now),
-    lastSession: compareLast(sessions),
+    lastSession: last ? compareLast(sessions) : null,
+    estimate, problem,
     recentSessions: sessions.filter((s) => s.t > now - 4 * WEEK).length,
   };
 }
@@ -66,12 +74,6 @@ export function historyProblem(sets: HistorySet[], metric: Metric): ForecastErro
   if (sessionValues(sets, metric).length) return null;
   const hasWorkingSets = sets.some((s) => s.set_type !== 'warmup' && s.reps);
   return metric === 'e1rm' && hasWorkingSets ? 'no-weighted-sets' : 'no-sets';
-}
-
-/** Current level: the best session in the 14 days up to the latest one. */
-function currentLevel(sessions: Point[]) {
-  const last = sessions[sessions.length - 1];
-  return Math.max(...sessions.filter((s) => s.t >= last.t - 14 * DAY).map((s) => s.value));
 }
 
 /** For a saved goal: the day the target was first hit since it was set. */
@@ -89,10 +91,10 @@ function compareLast(sessions: Point[]): LastSession {
   return { date: localDate(last.t), value: last.value, change: before.length ? last.value - currentLevel(before) : null };
 }
 
-function verdictFor({ current, target, projected, rate, weeksLeft }: {
-  current: number; target: number; projected: number; rate: number; weeksLeft: number;
+function verdictFor({ current, target, projected, rate, weeksLeft, estimated }: {
+  current: number; target: number; projected: number; rate: number; weeksLeft: number; estimated: boolean;
 }): Verdict {
-  if (current >= target) return 'achieved';
+  if (current >= target && !estimated) return 'achieved';
   if (weeksLeft <= 0) return 'missed';
   if (rate <= 0) return 'stalled';
   if (projected >= target) return 'on-track';

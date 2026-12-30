@@ -29,7 +29,8 @@ export const similarity = (a: FamilyMember, b: FamilyMember) => a.fit * b.fit;
 
 /**
  * Converts a level (1RM in kg, or max reps) from one family member to another.
- * Null when body weight is needed and not given.
+ * Null when body weight is needed and not given. Below one rep, even below zero, when it isn't enough
+ * for a single one: how far below says how much strength is missing.
  */
 export function convertLevel(from: FamilyMember, to: FamilyMember, level: number, bodyweightKg?: number): number | null {
   const bothReps = 'bodyweight' in from && 'bodyweight' in to;
@@ -38,5 +39,5 @@ export function convertLevel(from: FamilyMember, to: FamilyMember, level: number
 
   const unit = 'ratio' in from ? level / from.ratio : from.bodyweight * bw! * (1 + level / 30); // Epley, inverted below
   if ('ratio' in to) return unit * to.ratio;
-  return Math.max(0, 30 * (unit / (to.bodyweight * bw!) - 1));
+  return 30 * (unit / (to.bodyweight * bw!) - 1);
 }

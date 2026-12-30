@@ -39,6 +39,8 @@ export interface HevyExerciseTemplate {
 }
 export interface TemplatesPage { page: number; page_count: number; exercise_templates: HevyExerciseTemplate[] }
 export interface WorkoutsPage { page: number; page_count: number; workouts: HevyWorkout[] }
+/** GET /v1/body_measurements; only what we use. Needs the read-body-measurement permission. */
+export interface MeasurementsPage { page: number; page_count: number; body_measurements?: { date: string; weight_kg?: number | null }[] }
 export type WorkoutEvent = { type: 'updated'; workout: HevyWorkout } | { type: 'deleted'; id: string };
 export interface EventsPage { page: number; page_count: number; events: WorkoutEvent[] }
 

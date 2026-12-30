@@ -17,7 +17,7 @@ const exercise = (id: string): ExerciseSummary =>
 
 test('a suggested target is above the current level and on track', () => {
   const sets = weekly(8, (ago) => 30 - ago);
-  const s = suggestTarget(sets, 'reps', deadline, NOW)!;
+  const s = suggestTarget(sets, 'reps', deadline, { now: NOW })!;
   assert.equal(s.current, 30);
   assert.ok(s.target > 30);
   const r = forecast(sets, { metric: 'reps', target: s.target, deadline }, NOW);
@@ -25,8 +25,8 @@ test('a suggested target is above the current level and on track', () => {
 });
 
 test('without progress it suggests the next step; without history, nothing', () => {
-  assert.deepEqual(suggestTarget(weekly(8, () => 20), 'reps', deadline, NOW), { current: 20, target: 21 });
-  assert.equal(suggestTarget([], 'reps', deadline, NOW), null);
+  assert.deepEqual(suggestTarget(weekly(8, () => 20), 'reps', deadline, { now: NOW }), { current: 20, target: 21 });
+  assert.equal(suggestTarget([], 'reps', deadline, { now: NOW }), null);
 });
 
 test('first goals come from the most trained exercises, skipping ones without usable sets', () => {

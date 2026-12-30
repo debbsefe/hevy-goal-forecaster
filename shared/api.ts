@@ -44,6 +44,11 @@ export interface HistorySet {
   set_type: string;
 }
 
+/** GET /api/bodyweight: the latest one in Hevy; null if there's none or this login may not read it. */
+export interface BodyweightAnswer {
+  kg: number | null;
+}
+
 export type ErrorCode =
   | 'not_signed_in'
   | 'login_expired'

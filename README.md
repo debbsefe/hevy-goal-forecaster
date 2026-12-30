@@ -26,14 +26,15 @@ With neither configured, the server stops and says what to set.
 ### Connect real Hevy accounts (OAuth)
 
 1. On [developers.hevy.com](https://developers.hevy.com) → **OAuth apps**, create an app with
-   - scope: `read-workout`
+   - scopes: `read-workout`, `read-exercise` and `read-body-measurement` (chosen when the app is created)
    - redirect URI: `http://localhost:3000/auth/callback` (and your public URL's `/auth/callback` once hosted)
 2. Copy `.env.example` to `.env` and fill in `HEVY_CLIENT_ID`, `HEVY_CLIENT_SECRET` and `APP_URL`
    (`APP_URL` must match the redirect URI's base).
 3. Restart `npm run dev`. Visitors see **Connect with Hevy**.
 
 The app works for up to 10 Hevy accounts straight away; Hevy reviews it before it opens to everyone.
-It only reads your workouts (scope `read-workout`); nothing in your Hevy account is changed.
+It only reads your workouts, exercises and body weight; nothing in your Hevy account is changed. Without `read-exercise`
+the picker lists only what you've done; without `read-body-measurement` the app asks for your body weight when it needs it.
 
 How it's wired: the browser only gets an HttpOnly session cookie. Access and refresh tokens stay on the server,
 access tokens are refreshed a minute before they expire (each refresh token is single-use and comes back rotated),
@@ -79,6 +80,7 @@ On the free plan the server sleeps after ~15 idle minutes: the next visit takes 
    (Epley: `kg × (1 + reps/30)`, sets over 12 reps ignored). Warm-up sets are ignored.
 2. **Trend.** Best value per week; a straight line through the last 8 weeks gives a rate per week.
    Fewer than 3 weeks of data → a modest typical rate is used instead, labelled low confidence.
+   Never logged → level and rate are estimated from a related exercise (below), until the first logged set.
 3. **Projection.** Progress slows over time, so gains follow `rate × W / (1 + W/52)` (W in weeks):
    about ⅔ of the straight-line gain after 6 months, ½ after a year.
 4. **Verdict.** Projection ≥ target → on track; covers ≥ 70% of the gap → stretch; otherwise unlikely.
@@ -91,6 +93,10 @@ On the free plan the server sleeps after ~15 idle minutes: the next visit takes 
 `data/exercise-relations.json` groups Hevy exercises into families of the same movement, with a
 factor that converts a level in one to an estimate for another (see `src/lib/forecast/relations.ts`).
 It was written with AI once, reviewed by hand and committed; the app makes no AI calls.
+
+For an exercise you've never logged, `estimate.ts` picks the logged relative that is most alike and has the most
+recent data, and converts its level and weekly progress. Going between weights and reps needs your body weight:
+it comes from your latest measurement in Hevy, or else the goal dialog asks for it and keeps it in the browser.
 
 To update it after Hevy adds exercises:
 
@@ -118,6 +124,7 @@ server/                          layered: routes -> services -> integrations; se
   services/sessions.ts           cookie sessions (tokens stay server-side)
   services/userCache.ts          one value per user in memory: freshness, size cap, one load at a time
   services/workouts.ts           each user's workouts in memory; after the first fetch only asks for changes
+  services/bodyweight.ts         the user's latest body weight, for estimates
   services/exercises.ts          every exercise you can pick: the library + custom ones, merged with your history
   integrations/hevy/auth.ts      Hevy OAuth (LoginProvider): consent URL, code -> tokens, refresh before they expire
   integrations/hevy/api.ts       Hevy API calls (personal key or OAuth token), error mapping, response cache
@@ -129,9 +136,10 @@ src/pages/             SignedIn (goals, their progress, dialogs) shows one of Ho
 src/components/        UI pieces: navigation, goal dialogs, exercise picker, weekly targets, chart (SVG), plan
 src/components/ui/     shadcn/ui components, copied in with `npx shadcn add <name>`
 src/hooks/             account, address, saved goals, exercise histories, and the forecasts made from them
-src/lib/forecast/      forecast logic, pure and tested: forecast, history, trend, plan, suggest, metrics (per-measure rules), dates,
-                       relations (related exercises and level conversion)
+src/lib/forecast/      forecast logic, pure and tested: forecast, level, history, trend, plan, suggest, metrics (per-measure rules), dates,
+                       relations (related exercises and level conversion), estimate (exercises never logged)
 src/lib/covers.ts      the picture on a goal: ours, picked by exercise, or the user's photo (kept in the browser)
+src/lib/draftForecast.ts  which level a goal being set goes by, and what's missing
 src/lib/goals.ts       what a goal is: starting, changing and reading saved ones
 src/lib/progress.ts    questions across all goals: which are active, reached or need a decision
 src/lib/suggestions.ts first goals to offer, from what you train most

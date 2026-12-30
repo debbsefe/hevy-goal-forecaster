@@ -58,7 +58,7 @@ export default function SettingsPage({ account, saved }: { account: Account; sav
       <PageHeader title="Settings" />
       <Panel title="Account and preferences">
         <div className="divide-y">
-          <Row title={`${PROVIDER} account`} detail={`${username ? `Connected as ${username}` : 'Connected'}. Workouts are only read, never changed.`}>
+          <Row title={`${PROVIDER} account`} detail={`${username ? `Connected as ${username}` : 'Connected'}. Your data is only read, never changed.`}>
             {account.status?.mode === 'oauth' && <Button variant="outline" onClick={signOut}>Log out</Button>}
           </Row>
           <Row title="Appearance" detail="Light, dark, or the same as your device">

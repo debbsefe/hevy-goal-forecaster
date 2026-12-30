@@ -1,5 +1,5 @@
 import type { GoalProgress } from '../lib/progress.ts';
-import { fmt, niceDate } from '../lib/format.ts';
+import { currentText, fmt, niceDate } from '../lib/format.ts';
 import { links } from '../lib/routes.ts';
 import { Card } from './ui/card.tsx';
 import { Skeleton } from './ui/skeleton.tsx';
@@ -24,7 +24,7 @@ export default function GoalCard({ goal, result, error, loading }: GoalProgress)
           <>
             <div className="flex items-end justify-between gap-4">
               <p className="text-sm text-muted-foreground">
-                <span className="text-3xl font-semibold tracking-tight text-foreground tabular-nums">{result.current}</span> of {fmt(goal.target, goal.metric)}
+                <span className="text-3xl font-semibold tracking-tight text-foreground tabular-nums">{currentText(result)}</span> of {fmt(goal.target, goal.metric)}
               </p>
               <Sparkline result={result} />
             </div>

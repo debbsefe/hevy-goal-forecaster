@@ -1,7 +1,11 @@
-import { METRICS, type Metric } from './forecast/index.ts';
+import { METRICS, type Forecast, type Metric } from './forecast/index.ts';
 
 /** The space doesn't break, so a number never ends up on a different line from its unit. */
-export const fmt = (value: number, metric: Metric) => `${value}\u00a0${METRICS[metric].unit}`;
+export const fmt = (value: number, metric: Metric) => `${value}\u00a0${metric === 'reps' && value === 1 ? 'rep' : METRICS[metric].unit}`;
+
+/** The current level; an estimated one gets a "~". */
+export const currentText = (r: Forecast) => `${r.estimate ? '~' : ''}${r.current}`;
+export const fmtCurrent = (r: Forecast) => `${r.estimate ? '~' : ''}${fmt(r.current, r.metric)}`;
 
 /** 16 Mar 2027; the year is left out when it's this year. */
 export const niceDate = (iso: string) => {

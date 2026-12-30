@@ -5,6 +5,17 @@ export type { Metric };
 export type Confidence = 'good' | 'fair' | 'low';
 export type Verdict = 'on-track' | 'stretch' | 'unlikely' | 'stalled' | 'achieved' | 'missed';
 
+/** Where someone probably is with an exercise they've never logged, worked out from a related one. */
+export interface Estimate {
+  /** The related exercise's title. */
+  from: string;
+  level: number;
+  /** Progress per week. */
+  rate: number;
+  /** YYYY-MM-DD the related exercise was last done. */
+  lastDone?: string;
+}
+
 export interface GoalInput {
   metric: Metric;
   target: number;
@@ -12,14 +23,20 @@ export interface GoalInput {
   /** Set once the goal is saved: when tracking started and from what level. */
   createdAt?: number;
   baseline?: number;
+  /** When the weekly targets start rising, if later than `createdAt` (ms). */
+  planFrom?: number;
   /** YYYY-MM-DD the target was first hit. Once reached, a goal stays reached. */
   reachedOn?: string;
+  /** Used only while there's no usable history of the exercise itself. */
+  estimate?: Estimate;
 }
 
 /** Things worth telling the user about the forecast. */
 export type Note =
+  | { kind: 'estimated'; from: string; problem: ForecastError }
   | { kind: 'little-data'; weeks: number; trendWeeks: number }
-  | { kind: 'long-break'; days: number }
+  /** `exercise`: the related one an estimate comes from, if it's that one that wasn't done lately. */
+  | { kind: 'long-break'; days: number; exercise?: string }
   | { kind: 'flat' };
 
 /** How to train for a checkpoint. */
@@ -62,13 +79,18 @@ export interface Forecast {
   sessions: Point[];
   weekly: WeekPoint[];
   fit: Trend | null;
-  daysSinceLast: number;
+  /** Null, like lastSession, when the forecast is an estimate. */
+  daysSinceLast: number | null;
   notes: Note[];
   checkpoints: Checkpoint[];
   tracking: Tracking | null;
   reachedOn: string | null;
   thisWeek: WeekTarget | null;
-  lastSession: LastSession;
+  lastSession: LastSession | null;
+  /** What the forecast rests on when there's no history of the exercise itself; otherwise null. */
+  estimate: Estimate | null;
+  /** Why the exercise's own history couldn't be used; null if it was. */
+  problem: ForecastError | null;
   /** Sessions in the last 4 weeks. */
   recentSessions: number;
 }

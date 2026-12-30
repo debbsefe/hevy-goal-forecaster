@@ -39,7 +39,7 @@ export default function ChangeGoalDialog({ change: { item, to }, onConfirm, onCl
         </dl>
         <DialogFooter>
           <Button variant="outline" onClick={onClose}>Keep {lower ? target(goal) : niceDate(goal.deadline)}</Button>
-          <Button onClick={() => onConfirm(startGoal(next, { title: goal.title, currentLevel: result.currentRaw, id: goal.id }))}>
+          <Button onClick={() => onConfirm(startGoal(next, { title: goal.title, currentLevel: result.currentRaw, estimate: result.estimate, id: goal.id }))}>
             {lower ? 'Lower target' : 'Move date'}
           </Button>
         </DialogFooter>

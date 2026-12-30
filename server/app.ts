@@ -10,6 +10,7 @@ import { authRoutes } from './routes/auth.ts';
 import { apiRoutes } from './routes/api.ts';
 import { createSessions } from './services/sessions.ts';
 import { createWorkoutStore } from './services/workouts.ts';
+import { createBodyweightStore } from './services/bodyweight.ts';
 import { createExerciseLibrary } from './services/exercises.ts';
 import { createHevyAuth } from './integrations/hevy/auth.ts';
 import { createHevyApi } from './integrations/hevy/api.ts';
@@ -36,6 +37,7 @@ export function createApp(cfg: AppConfig, { serveStatic }: { serveStatic: ServeS
     login: createLogin({ provider: hevyAuth, sessions, redirectUri: `${cfg.appUrl}/auth/callback` }),
     account: createAccount(provider, { oauthEnabled }),
     workouts,
+    bodyweight: createBodyweightStore(provider),
     exercises: createExerciseLibrary(provider, workouts),
   };
 

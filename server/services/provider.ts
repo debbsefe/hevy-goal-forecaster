@@ -34,6 +34,12 @@ export interface ExerciseTemplate {
   custom: boolean;
 }
 
+/** Body weight on one day. */
+export interface Bodyweight {
+  date: string; // YYYY-MM-DD
+  kg: number;
+}
+
 export interface Page<T> {
   items: T[];
   pageCount: number;
@@ -58,6 +64,8 @@ export interface WorkoutProvider {
   workoutChanges(session: Session | null, since: Date, page: number): Promise<Page<WorkoutChange>>;
   /** The exercise library plus custom exercises. Throws if a page is missing. */
   exerciseTemplates(session: Session | null, page: number): Promise<Page<ExerciseTemplate>>;
+  /** Days with a body weight, in no particular order. `not_permitted` if the user's login doesn't include it. */
+  bodyweights(session: Session | null, page: number): Promise<Page<Bodyweight>>;
   /** The personal API key's owner (key mode only). */
   keyOwner(): Promise<string | null>;
 }

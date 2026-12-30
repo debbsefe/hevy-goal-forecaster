@@ -1,8 +1,8 @@
 import { Lightbulb } from 'lucide-react';
-import { deadlineEnd, gainCurve, METRICS, pathFor, valueAt, WEEK, type Forecast } from '../lib/forecast/index.ts';
+import { deadlineEnd, gainCurve, hasRoad, METRICS, pathFor, valueAt, WEEK, type Forecast } from '../lib/forecast/index.ts';
 import type { SavedGoal } from '../lib/goals.ts';
-import { chartHeadline, noteText, VERDICTS } from '../lib/copy.ts';
-import { fmt, shortDate } from '../lib/format.ts';
+import { atPace, chartHeadline, noteText, VERDICTS } from '../lib/copy.ts';
+import { fmt, fmtCurrent, shortDate } from '../lib/format.ts';
 import { useWidth } from '../hooks/useWidth.ts';
 import Panel from './Panel.tsx';
 
@@ -26,7 +26,8 @@ export default function ProgressChart({ goal, result: r }: { goal: SavedGoal; re
 
   const start = Math.min(now - 16 * WEEK, (goal.createdAt ?? now) - 4 * WEEK);
   const sessions = r.sessions.filter((s) => s.t > start);
-  const t0 = Math.min(sessions[0]?.t ?? now, now - 4 * WEEK);
+  // An estimate has no sessions to show, so its chart starts with the goal.
+  const t0 = r.estimate ? Math.min(goal.createdAt, now - WEEK) : Math.min(sessions[0]?.t ?? now, now - 4 * WEEK);
   const t1 = ahead ? end : now;
   const values = [...sessions.map((s) => s.value), goal.target, r.currentRaw, ...(ahead ? [r.projectedRaw, goal.baseline] : [])];
   const min = Math.min(...values), max = Math.max(...values);
@@ -40,7 +41,8 @@ export default function ProgressChart({ goal, result: r }: { goal: SavedGoal; re
 
   // The plan from the day the goal was set: under it is behind, over it is ahead.
   const path = pathFor(r.currentRaw, goal, now);
-  const planStart = Math.max(path.start, t0);
+  const planned = ahead && hasRoad(path);
+  const planStart = Math.min(end, Math.max(path.start, t0));
   const plan = Array.from({ length: POINTS + 1 }, (_, i) => planStart + ((end - planStart) * i) / POINTS)
     .map((t) => `${x(t)},${y(valueAt(path, t))}`).join(' ');
 
@@ -48,9 +50,9 @@ export default function ProgressChart({ goal, result: r }: { goal: SavedGoal; re
   // Labels go above their point, or below it where the goal line is in the way.
   const labelY = (at: number) => (at - goalY > 40 || at < goalY ? at - 12 : at + 34);
   // With the plan above it, "Now" goes underneath, clear of the plan's line.
-  const nowLabelY = ahead && valueAt(path, now) > r.currentRaw ? nowY + 22 : labelY(nowY);
+  const nowLabelY = planned && valueAt(path, now) > r.currentRaw ? nowY + 22 : labelY(nowY);
   // It ends at the dot, unless that would push it past the left edge (about 7px a letter).
-  const nowLabel = `Now: ${fmt(r.current, goal.metric)}`;
+  const nowLabel = `Now: ${fmtCurrent(r)}`;
   const nowAtEdge = x(now) < nowLabel.length * 7;
   const roomForToday = x(now) - x(t0) > 90 && x(t1) - x(now) > 90;
 
@@ -58,11 +60,11 @@ export default function ProgressChart({ goal, result: r }: { goal: SavedGoal; re
     <Panel title={chartHeadline(goal, r)}>
       <div ref={box}>
         <svg width={W} height={H} viewBox={`0 0 ${W} ${H}`} role="img" className="block max-w-full text-xs"
-          aria-label={`${goal.title}: ${fmt(r.current, goal.metric)} now, goal ${fmt(goal.target, goal.metric)}. ${chartHeadline(goal, r)}`}>
+          aria-label={`${goal.title}: ${fmtCurrent(r)} now, goal ${fmt(goal.target, goal.metric)}. ${chartHeadline(goal, r)}`}>
           <polygon className="fill-foreground/6" points={`${x(sessions[0]?.t ?? now)},${H - P.b} ${history.join(' ')} ${x(now)},${H - P.b}`} />
           <line className="stroke-border" x1={P.l} x2={W - P.r} y1={H - P.b} y2={H - P.b} />
           <line className="stroke-muted-foreground" strokeDasharray="2 4" x1={P.l} x2={W - P.r} y1={goalY} y2={goalY} />
-          {ahead && <polyline className="fill-none stroke-muted-foreground/60" strokeWidth="1.5" points={plan} />}
+          {planned && <polyline className="fill-none stroke-muted-foreground/60" strokeWidth="1.5" points={plan} />}
           <polyline className="fill-none stroke-foreground" strokeWidth="2.5" strokeLinejoin="round" points={history.join(' ')} />
           {ahead && <polyline className={`fill-none ${colour.line}`} strokeWidth="2.5" strokeDasharray="6 5" points={forecast} />}
 
@@ -87,9 +89,9 @@ export default function ProgressChart({ goal, result: r }: { goal: SavedGoal; re
         </svg>
         {ahead && (
           <ul className="mt-3 flex flex-wrap gap-x-5 gap-y-1 text-xs text-muted-foreground">
-            <li className="flex items-center gap-2"><span className="w-4 border-t-[2.5px] border-foreground" aria-hidden="true" />You</li>
-            <li className="flex items-center gap-2"><span className={`w-4 border-t-[2.5px] border-dashed ${colour.border}`} aria-hidden="true" />At your pace</li>
-            <li className="flex items-center gap-2"><span className="w-4 border-t-[1.5px] border-muted-foreground/60" aria-hidden="true" />Your plan</li>
+            {!r.estimate && <li className="flex items-center gap-2"><span className="w-4 border-t-[2.5px] border-foreground" aria-hidden="true" />You</li>}
+            <li className="flex items-center gap-2"><span className={`w-4 border-t-[2.5px] border-dashed ${colour.border}`} aria-hidden="true" />{atPace(r)}</li>
+            {planned && <li className="flex items-center gap-2"><span className="w-4 border-t-[1.5px] border-muted-foreground/60" aria-hidden="true" />Your plan</li>}
           </ul>
         )}
       </div>
