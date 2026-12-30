@@ -1,10 +1,10 @@
-import { activeGoals, isLoaded, needsDecision, reachedGoals } from '../lib/progress.ts';
-import Decisions from '../components/Decisions.tsx';
-import FirstGoal from '../components/FirstGoal.tsx';
-import GoalCovers from '../components/GoalCovers.tsx';
-import LastWorkout from '../components/LastWorkout.tsx';
+import { activeGoals, isLoaded, needsDecision, reachedGoals } from '../features/goals/progress.ts';
+import Decisions from '../features/goals/Decisions.tsx';
+import FirstGoal from '../features/goals/FirstGoal.tsx';
+import GoalCovers from '../features/goals/GoalCovers.tsx';
+import LastWorkout from '../features/goals/LastWorkout.tsx';
 import Notice from '../components/Notice.tsx';
-import Welcome from '../components/Welcome.tsx';
+import Welcome from '../features/goals/Welcome.tsx';
 import { Skeleton } from '../components/ui/skeleton.tsx';
 import type { PageProps } from './props.ts';
 

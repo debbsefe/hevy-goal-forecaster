@@ -1,7 +1,7 @@
-import type { ChangeGoal } from '../components/ChangeGoalDialog.tsx';
-import type { Account } from '../hooks/useAccount.ts';
-import type { Draft, SavedGoal } from '../lib/goals.ts';
-import type { GoalProgress } from '../lib/progress.ts';
+import type { ChangeGoal } from '../features/goals/ChangeGoalDialog.tsx';
+import type { Account } from '../features/account/useAccount.ts';
+import type { Draft, SavedGoal } from '../features/goals/goals.ts';
+import type { GoalProgress } from '../features/goals/progress.ts';
 
 /** What a page can ask for. Each opens a dialog first. */
 export interface GoalActions {

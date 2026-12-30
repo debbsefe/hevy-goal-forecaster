@@ -91,7 +91,7 @@ On the free plan the server sleeps after ~15 idle minutes: the next visit takes 
 ## Related exercises
 
 `data/exercise-relations.json` groups Hevy exercises into families of the same movement, with a
-factor that converts a level in one to an estimate for another (see `src/lib/forecast/relations.ts`).
+factor that converts a level in one to an estimate for another (see `src/features/forecast/estimate/relations.ts`).
 It was written with AI once, reviewed by hand and committed; the app makes no AI calls.
 
 For an exercise you've never logged, `estimate.ts` picks the logged relative that is most alike and has the most
@@ -133,18 +133,17 @@ server/                          layered: routes -> services -> integrations; se
 
 src/App.tsx            connect screen, or the signed-in app
 src/pages/             SignedIn (goals, their progress, dialogs) shows one of HomePage, GoalsPage, GoalPage, SettingsPage
-src/components/        UI pieces: navigation, goal dialogs, exercise picker, weekly targets, chart (SVG), plan
+src/features/goals/    everything about goals: dialogs, cards, plan and chart, exercise picker, and the hooks that load and save them;
+                       goals.ts (what a goal is), progress.ts (questions across all goals), draftForecast.ts (the forecast
+                       while a goal is being set), suggestions.ts (first goals to offer)
+src/features/forecast/ forecast logic, pure and tested: forecast, level, history, trend, plan, suggest, metrics (per-measure rules), dates
+src/features/forecast/estimate/  exercises never logged: the estimate, and the relations between exercises it uses
+src/features/covers/   the picture on a goal: ours, picked by exercise, or the user's photo (kept in the browser)
+src/features/account/  who is signed in, and the connect screen
+src/components/        UI shared by all of it: navigation, panels, notices
 src/components/ui/     shadcn/ui components, copied in with `npx shadcn add <name>`
-src/hooks/             account, address, saved goals, exercise histories, and the forecasts made from them
-src/lib/forecast/      forecast logic, pure and tested: forecast, level, history, trend, plan, suggest, metrics (per-measure rules), dates,
-                       relations (related exercises and level conversion), estimate (exercises never logged)
-src/lib/covers.ts      the picture on a goal: ours, picked by exercise, or the user's photo (kept in the browser)
-src/lib/draftForecast.ts  which level a goal being set goes by, and what's missing
-src/lib/goals.ts       what a goal is: starting, changing and reading saved ones
-src/lib/progress.ts    questions across all goals: which are active, reached or need a decision
-src/lib/suggestions.ts first goals to offer, from what you train most
-src/lib/routes.ts      each page's address (#/, #/goals, #/goals/<id>, #/settings)
-src/lib/copy.ts        the words for forecast notes, plans and errors
+src/hooks/             shared hooks: the current page, an element's width
+src/lib/               shared helpers: api, routes (each page's address), copy (the words for notes, plans and errors), format, theme
 src/assets/covers/     goal pictures, rendered for this app
 src/styles.css         Tailwind and the theme: colours for light and dark
 shared/api.ts          types for what the API sends; used by server and client

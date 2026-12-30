@@ -1,9 +1,9 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import type { ExerciseSummary, HistorySet } from '../shared/api.ts';
-import { DAY, forecast, suggestTarget, WEEK } from '../src/lib/forecast/index.ts';
-import { defaultDeadline, fromDraft } from '../src/lib/goals.ts';
-import { suggestGoals } from '../src/lib/suggestions.ts';
+import { DAY, forecast, suggestTarget, WEEK } from '../src/features/forecast/index.ts';
+import { defaultDeadline, fromDraft } from '../src/features/goals/goals.ts';
+import { suggestGoals } from '../src/features/goals/suggestions.ts';
 
 const NOW = new Date(2026, 11, 22, 12).getTime();
 const deadline = defaultDeadline(NOW);

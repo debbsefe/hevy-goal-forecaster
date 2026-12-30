@@ -1,6 +1,6 @@
 import { useState } from 'react';
-import { useAccount } from './hooks/useAccount.ts';
-import Connect from './components/Connect.tsx';
+import { useAccount } from './features/account/useAccount.ts';
+import Connect from './features/account/Connect.tsx';
 import Notice from './components/Notice.tsx';
 import SignedIn from './pages/SignedIn.tsx';
 

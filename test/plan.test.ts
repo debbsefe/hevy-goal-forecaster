@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import type { HistorySet } from '../shared/api.ts';
-import { alternatives, DAY, e1rm, forecast, localDate, METRICS, WEEK, weekEnd, weekStart, type Forecast, type GoalInput } from '../src/lib/forecast/index.ts';
+import { alternatives, DAY, e1rm, forecast, localDate, METRICS, WEEK, weekEnd, weekStart, type Forecast, type GoalInput } from '../src/features/forecast/index.ts';
 
 const NOW = new Date(2026, 11, 24, 12).getTime(); // a Thursday
 const inWeeks = (n: number) => localDate(NOW + n * WEEK);
