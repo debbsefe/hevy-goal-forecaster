@@ -1,4 +1,4 @@
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Check, ImageUp } from 'lucide-react';
 import { COVER_NAMES, COVERS, defaultCover } from '../lib/covers.ts';
 import type { SavedGoal } from '../lib/goals.ts';
@@ -14,8 +14,20 @@ export default function CoverDialog({ goal, onPick, onClose }: { goal: SavedGoal
   const [error, setError] = useState('');
   const current = goal.cover ?? defaultCover(goal.title);
 
+  // Reading a photo takes a moment: drop it if another picture was picked or the dialog closed meanwhile.
+  const latest = useRef(0);
+  useEffect(() => () => { latest.current++; }, []);
+
+  function pick(id: string) {
+    latest.current++;
+    onPick(id);
+  }
   async function upload(f: File) {
-    try { onPick(await photoToCover(f)); } catch { setError('That file couldn’t be opened as a photo. Try a JPEG or PNG.'); }
+    const mine = ++latest.current;
+    const photo = await photoToCover(f).catch(() => null);
+    if (mine !== latest.current) return;
+    if (photo) onPick(photo);
+    else setError('That file couldn’t be opened as a photo. Try a JPEG or PNG.');
   }
 
   return (
@@ -25,7 +37,7 @@ export default function CoverDialog({ goal, onPick, onClose }: { goal: SavedGoal
         <DialogDescription>For your {goal.title} goal. Your own photos stay in this browser.</DialogDescription>
         <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
           {COVERS.map((id) => (
-            <button key={id} type="button" aria-label={COVER_NAMES[id]} aria-pressed={id === current} onClick={() => onPick(id)}
+            <button key={id} type="button" aria-label={COVER_NAMES[id]} aria-pressed={id === current} onClick={() => pick(id)}
               className="relative overflow-hidden rounded-lg outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 aria-pressed:ring-2 aria-pressed:ring-foreground aria-pressed:ring-offset-2 aria-pressed:ring-offset-background">
               <Cover title={goal.title} cover={id} className="aspect-3/2 w-full" />
               {id === current && <span className="absolute top-2 right-2 rounded-full bg-background p-1"><Check className="size-3.5" aria-hidden="true" /></span>}

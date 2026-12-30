@@ -1,4 +1,4 @@
-import { activeGoals, isLoaded, needsDecision } from '../lib/progress.ts';
+import { activeGoals, isLoaded, needsDecision, reachedGoals } from '../lib/progress.ts';
 import Decisions from '../components/Decisions.tsx';
 import FirstGoal from '../components/FirstGoal.tsx';
 import GoalCovers from '../components/GoalCovers.tsx';
@@ -12,6 +12,7 @@ import type { PageProps } from './props.ts';
 export default function HomePage({ account, progress, actions }: PageProps) {
   const active = activeGoals(progress);
   const loaded = active.filter(isLoaded);
+  const workouts = [...loaded, ...reachedGoals(progress).filter(isLoaded)]; // active first: it's the one shown if both share an exercise
   const failed = active.find((p) => p.error);
   if (progress.some((p) => p.loading)) return <><Skeleton className="h-16 max-w-sm" /><Skeleton className="h-96" /><Skeleton className="h-72" /></>;
   if (!active.length) return <FirstGoal account={account} actions={actions} />;
@@ -20,10 +21,10 @@ export default function HomePage({ account, progress, actions }: PageProps) {
       <Welcome user={account.status?.user ?? null} goals={loaded} />
       {failed && <Notice tone="bad">{failed.goal.title}: {failed.error}</Notice>}
       <GoalCovers goals={active} onNewGoal={() => actions.newGoal()} />
-      {loaded.length > 0 && (
+      {workouts.length > 0 && (
         <div className="grid gap-4 pt-2 lg:grid-cols-2">
-          <Decisions goals={loaded.filter(needsDecision)} />
-          <LastWorkout goals={loaded} />
+          {loaded.length > 0 && <Decisions goals={loaded.filter(needsDecision)} />}
+          <LastWorkout goals={workouts} />
         </div>
       )}
     </>

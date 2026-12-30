@@ -1,6 +1,8 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { activeGoalFor, goalKey, readSavedGoals, sameGoal, startGoal, type Goal } from '../src/lib/goals.ts';
+import {
+  activeGoalFor, goalKey, mergeImported, putGoals, readSavedGoals, restoreGoals, sameGoal, startGoal, type Goal, type SavedGoal,
+} from '../src/lib/goals.ts';
 
 const g: Goal = { exerciseId: 'T1', metric: 'reps', target: 50, deadline: '2027-02-13' };
 
@@ -29,4 +31,38 @@ test('goals saved before ids existed still load; broken ones are left out', () =
   assert.deepEqual(readSavedGoals([old, null, 'x', { ...old, target: '50' }, { ...old, deadline: 'soon' }, { ...old, metric: 'miles' }]),
     [{ ...old, id: 'T1:reps:5' }]);
   assert.deepEqual(readSavedGoals({ goals: [] }), []);
+});
+
+const saved = (id: string, over: Partial<SavedGoal> = {}): SavedGoal =>
+  ({ ...startGoal(g, { title: 'Push Up', currentLevel: 30, id, now: 1 }), ...over });
+const ids = (goals: SavedGoal[] | null) => goals?.map((x) => x.id);
+
+test('impossible numbers and days are left out', () => {
+  assert.deepEqual(readSavedGoals([saved('a', { target: Infinity }), saved('b', { deadline: '2027-02-30' })]), []);
+  assert.deepEqual(readSavedGoals([saved('c', { reachedOn: '2027-99-99' })]), [saved('c')]);
+  assert.deepEqual(readSavedGoals([saved('d', { deadline: '2028-02-29', reachedOn: '2027-01-05' })]).length, 1);
+});
+
+test('an id is only ever stored once', () => {
+  assert.deepEqual(putGoals([saved('a')], [saved('a', { target: 60 }), saved('a', { target: 70 })]), [saved('a', { target: 70 })]);
+  assert.deepEqual(ids(putGoals([saved('a'), saved('b')], [saved('c')], 'a')), ['b', 'c']);
+});
+
+test('undo puts goals back, unless a newer active goal took their place', () => {
+  assert.deepEqual(ids(restoreGoals([], [saved('a')])), ['a']);
+  assert.equal(restoreGoals([saved('newer')], [saved('a')]), null);
+  assert.deepEqual(ids(restoreGoals([saved('newer')], [saved('a')], 'newer')), ['a']); // undoing that very goal
+  assert.deepEqual(ids(restoreGoals([saved('newer')], [saved('a', { reachedOn: '2027-01-05' })])), ['newer', 'a']);
+});
+
+test('importing keeps one active goal per exercise and measure', () => {
+  const both = mergeImported([], [saved('a'), saved('b'), saved('c', { reachedOn: '2027-01-05' }), saved('d', { metric: 'e1rm' })]);
+  assert.deepEqual([ids(both.goals), both.count], [['a', 'c', 'd'], 3]);
+  assert.deepEqual(mergeImported([saved('mine')], [saved('a')]), { goals: [saved('mine')], count: 0 });
+});
+
+test('importing an older copy keeps a goal reached, unless it was started again', () => {
+  const reached = saved('a', { reachedOn: '2027-01-05' });
+  assert.deepEqual(mergeImported([reached], [saved('a')]).goals, [reached]);
+  assert.equal(mergeImported([reached], [saved('a', { createdAt: 2 })]).goals[0].reachedOn, undefined);
 });

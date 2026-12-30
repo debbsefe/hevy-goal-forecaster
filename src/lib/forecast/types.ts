@@ -20,7 +20,7 @@ export interface GoalInput {
 export type Note =
   | { kind: 'little-data'; weeks: number; trendWeeks: number }
   | { kind: 'long-break'; days: number }
-  | { kind: 'flat'; trendWeeks: number };
+  | { kind: 'flat' };
 
 /** How to train for a checkpoint. */
 export type Plan =

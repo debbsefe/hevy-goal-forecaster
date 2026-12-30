@@ -1,6 +1,6 @@
 // Raw sets -> one best value per session -> one best value per week.
 import type { HistorySet } from '../../../shared/api.ts';
-import { WEEK } from './dates.ts';
+import { localDate, WEEK } from './dates.ts';
 import { METRICS } from './metrics.ts';
 import type { Metric, Point, WeekPoint } from './types.ts';
 
@@ -11,11 +11,11 @@ export function sessionValues(sets: HistorySet[], metric: Metric): Point[] {
     if (s.set_type === 'warmup' || !s.reps) continue;
     const v = METRICS[metric].valueOf({ reps: s.reps, weight_kg: s.weight_kg });
     if (v == null) continue;
-    const day = s.date.slice(0, 10);
+    const day = localDate(Date.parse(s.date)); // the user's own day, as weeks and deadlines are
     byDay.set(day, Math.max(byDay.get(day) ?? -Infinity, v));
   }
   return [...byDay.entries()]
-    .map(([day, value]) => ({ t: Date.parse(day + 'T12:00:00Z'), value }))
+    .map(([day, value]) => ({ t: Date.parse(day + 'T12:00:00'), value }))
     .sort((a, b) => a.t - b.t);
 }
 

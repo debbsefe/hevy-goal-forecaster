@@ -50,4 +50,5 @@ test('a goal\'s share is measured from where it started, not from zero', () => {
   assert.equal(shareOfGoal(goal, 115), 0); // below the start
   assert.equal(shareOfGoal(goal, 150), 1);
   assert.equal(shareOfGoal({ baseline: 140, target: 140 }, 130), 0); // started at the target, then dropped
+  assert.equal(shareOfGoal({ baseline: 100, target: 80 }, 70), 0); // started past it
 });

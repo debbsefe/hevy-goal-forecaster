@@ -15,7 +15,7 @@ export default function VerdictBox({ result: r }: { result: Forecast }) {
       </div>
       <p>
         {r.verdict === 'stalled'
-          ? 'Your best hasn’t improved in the last 8 weeks, so there’s no pace to go by. You can still set the goal and change your training.'
+          ? 'Your best hasn’t improved lately, so there’s no pace to go by. You can still set the goal and change your training.'
           : <>At {r.confidence === 'low' ? 'a typical' : 'your'} pace you’d reach about <b className="font-medium">{fmt(r.projected, m)}</b> by then.</>}
         {(r.verdict === 'stretch' || r.verdict === 'unlikely') &&
           (r.etaDate ? ` ${fmt(r.target, m)} is realistic by ${niceDate(r.etaDate)}.` : ` ${fmt(r.target, m)} is more than two years away.`)}

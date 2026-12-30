@@ -32,8 +32,8 @@ export default function GoalDialog({ open: { prefill, editing }, account, goals,
 
   function save() {
     if (!goal || !result || result.verdict === 'achieved') return;
-    const unchanged = [editing, active].find((g) => g && sameGoal(g, goal));
-    if (unchanged) return onClose(); // starting it again would lose its progress
+    const existing = editing ?? active;
+    if (existing && sameGoal(existing, goal)) return onClose(); // starting it again would lose its progress
     const title = account.exercises?.find((e) => e.id === goal.exerciseId)?.title ?? editing?.title;
     if (title) onSave(startGoal(goal, { title, currentLevel: result.currentRaw, id: editing?.id }), replaced);
   }

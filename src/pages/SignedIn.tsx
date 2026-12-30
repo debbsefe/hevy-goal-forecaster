@@ -4,6 +4,7 @@ import type { Account } from '../hooks/useAccount.ts';
 import { useGoalProgress } from '../hooks/useGoalProgress.ts';
 import { useRoute } from '../hooks/useRoute.ts';
 import { useSavedGoals } from '../hooks/useSavedGoals.ts';
+import { STORAGE_ERROR } from '../lib/copy.ts';
 import type { SavedGoal } from '../lib/goals.ts';
 import { links } from '../lib/routes.ts';
 import AppShell from '../components/AppShell.tsx';
@@ -22,7 +23,7 @@ import type { GoalActions } from './props.ts';
 export default function SignedIn({ account }: { account: Account }) {
   const route = useRoute();
   const saved = useSavedGoals(account.owner);
-  const { goals, put, remove } = saved;
+  const { goals, put, update, restore, remove } = saved;
   const progress = useGoalProgress(saved, account.signOut);
   const [dialog, setDialog] = useState<OpenGoal | null>(null);
   const [removing, setRemoving] = useState<SavedGoal | null>(null);
@@ -37,16 +38,26 @@ export default function SignedIn({ account }: { account: Account }) {
     removeGoal: setRemoving,
   }), []);
 
+  /** Puts goals back, in place of the one that was `added`. */
+  function undo(back: SavedGoal[], added?: SavedGoal) {
+    try {
+      if (!restore(back, added?.id)) toast('Not undone: you have a newer goal for that exercise.');
+      else if (added) window.location.hash = links.goals;
+    } catch {
+      toast(STORAGE_ERROR);
+    }
+  }
+
   function removeGoal(goal: SavedGoal) {
     remove(goal.id);
     setRemoving(null);
     window.location.hash = links.goals;
-    toast(`${goal.title} goal removed`, { action: { label: 'Undo', onClick: () => put(goal) } });
+    toast(`${goal.title} goal removed`, { action: { label: 'Undo', onClick: () => undo([goal]) } });
   }
 
   function setCover(goal: SavedGoal, cover: string) {
     try {
-      put({ ...goal, cover });
+      update(goal.id, (stored) => ({ ...stored, cover }));
       setCoverFor(null);
     } catch {
       toast('No room left in this browser for that photo. Pick one of ours, or remove an old goal first.');
@@ -56,16 +67,18 @@ export default function SignedIn({ account }: { account: Account }) {
   function saveGoal(goal: SavedGoal, replaced: SavedGoal | null) {
     const before = goals.find((g) => g.id === goal.id);
     const cover = before?.cover ?? replaced?.cover; // changing a goal starts it again, but keeps its picture
-    put(cover ? { ...goal, cover } : goal, replaced?.id);
+    try {
+      put(cover ? { ...goal, cover } : goal, replaced?.id);
+    } catch {
+      toast(STORAGE_ERROR); // the dialog stays open, to try again
+      return;
+    }
     setDialog(null);
     setChange(null);
     window.location.hash = links.goal(goal);
     if (before || replaced) {
-      const undo = () => {
-        if (!before) { remove(goal.id); window.location.hash = links.goals; }
-        put([before, replaced].filter((g) => g != null));
-      };
-      toast(before ? 'Goal changed' : 'Goal replaced', { action: { label: 'Undo', onClick: undo } });
+      const back = [before, replaced].filter((g) => g != null);
+      toast(before ? 'Goal changed' : 'Goal replaced', { action: { label: 'Undo', onClick: () => undo(back, before ? undefined : goal) } });
     } else toast('Goal saved');
   }
 

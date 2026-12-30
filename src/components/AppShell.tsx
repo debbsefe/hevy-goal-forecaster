@@ -36,7 +36,7 @@ export default function AppShell({ route, user, onNewGoal, children }: { route: 
           </a>
         )}
       </header>
-      <main className={`mx-auto grid grid-cols-[minmax(0,1fr)] gap-4 px-4 pt-2 md:px-8 md:pt-6 ${wide ? 'max-w-6xl' : 'max-w-4xl'}`}>{children}</main>
+      <main tabIndex={-1} className={`mx-auto outline-none grid grid-cols-[minmax(0,1fr)] gap-4 px-4 pt-2 md:px-8 md:pt-6 ${wide ? 'max-w-6xl' : 'max-w-4xl'}`}>{children}</main>
     </div>
   );
 }

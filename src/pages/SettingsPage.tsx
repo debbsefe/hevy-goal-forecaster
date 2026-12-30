@@ -1,8 +1,8 @@
 import { useRef, useState, type ReactNode } from 'react';
 import { toast } from 'sonner';
 import { logout } from '../lib/api.ts';
-import { METHOD } from '../lib/copy.ts';
-import { activeGoalFor, readSavedGoals } from '../lib/goals.ts';
+import { METHOD, STORAGE_ERROR } from '../lib/copy.ts';
+import { readSavedGoals } from '../lib/goals.ts';
 import { readTheme, setTheme, type Theme } from '../lib/theme.ts';
 import { PROVIDER } from '../../shared/provider.ts';
 import type { Account } from '../hooks/useAccount.ts';
@@ -45,10 +45,12 @@ export default function SettingsPage({ account, saved }: { account: Account; sav
   async function importGoals(f: File) {
     let data: unknown;
     try { data = JSON.parse(await f.text()); } catch { /* not JSON: nothing readable below */ }
-    // An active goal here wins over an imported one for the same exercise.
-    const goals = readSavedGoals(data).filter((g) => g.reachedOn || (activeGoalFor(saved.goals, g)?.id ?? g.id) === g.id);
-    if (goals.length) saved.put(goals);
-    toast(goals.length ? `${goals.length} ${goals.length === 1 ? 'goal' : 'goals'} imported` : 'No new goals in that file');
+    try {
+      const count = saved.importGoals(readSavedGoals(data));
+      toast(count ? `${count} ${count === 1 ? 'goal' : 'goals'} imported` : 'No new goals in that file');
+    } catch {
+      toast(STORAGE_ERROR);
+    }
   }
 
   return (

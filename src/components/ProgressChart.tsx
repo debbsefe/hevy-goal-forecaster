@@ -49,6 +49,9 @@ export default function ProgressChart({ goal, result: r }: { goal: SavedGoal; re
   const labelY = (at: number) => (at - goalY > 40 || at < goalY ? at - 12 : at + 34);
   // With the plan above it, "Now" goes underneath, clear of the plan's line.
   const nowLabelY = ahead && valueAt(path, now) > r.currentRaw ? nowY + 22 : labelY(nowY);
+  // It ends at the dot, unless that would push it past the left edge (about 7px a letter).
+  const nowLabel = `Now: ${fmt(r.current, goal.metric)}`;
+  const nowAtEdge = x(now) < nowLabel.length * 7;
   const roomForToday = x(now) - x(t0) > 90 && x(t1) - x(now) > 90;
 
   return (
@@ -73,7 +76,7 @@ export default function ProgressChart({ goal, result: r }: { goal: SavedGoal; re
 
           <g className={LABEL}>
             <text className="fill-foreground font-medium" x={P.l} y={goalY - 9}>Goal: {fmt(goal.target, goal.metric)}</text>
-            <text className="fill-foreground font-medium" x={x(now)} y={nowLabelY} textAnchor="end">Now: {fmt(r.current, goal.metric)}</text>
+            <text className="fill-foreground font-medium" x={nowAtEdge ? P.l : x(now)} y={nowLabelY} textAnchor={nowAtEdge ? 'start' : 'end'}>{nowLabel}</text>
             {ahead && <text className={`font-medium ${colour.text}`} x={W - 2} y={labelY(endY)} textAnchor="end">{fmt(r.projected, goal.metric)}</text>}
           </g>
           <g className="fill-muted-foreground">

@@ -43,7 +43,7 @@ export function forecast(sets: HistorySet[], goal: GoalInput, now = Date.now()):
   const notes: Note[] = [];
   if (confidence === 'low') notes.push({ kind: 'little-data', weeks: recent.length, trendWeeks: TREND_WEEKS });
   if (daysSinceLast > 21) notes.push({ kind: 'long-break', days: daysSinceLast });
-  if (rate <= 0 && confidence !== 'low') notes.push({ kind: 'flat', trendWeeks: TREND_WEEKS });
+  if (rate <= 0 && confidence !== 'low') notes.push({ kind: 'flat' });
 
   return {
     metric, target, current: rules.round(current), currentRaw: current,

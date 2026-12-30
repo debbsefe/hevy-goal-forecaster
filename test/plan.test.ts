@@ -85,3 +85,20 @@ test('a set logged this morning counts towards the trend already', () => {
   const f = run([...slow, set(0, 9)], { metric: 'reps', target: 20, deadline: inWeeks(4) }, morning);
   assert.equal(f.weekly.at(-1)?.value, 9);
 });
+
+test('a workout counts for the day it was where the user is, not the UTC day', () => {
+  const zone = process.env.TZ;
+  const done = (tz: string, workout: string, now: string) => {
+    process.env.TZ = tz;
+    const at = Date.parse(now);
+    const goal: GoalInput = { metric: 'reps', target: 30, deadline: localDate(at + 10 * WEEK), createdAt: at - 3 * WEEK, baseline: 8 };
+    return run([{ date: workout, reps: 20, weight_kg: null, set_type: 'normal' }], goal, at).thisWeek?.done;
+  };
+  try {
+    // Sunday 17:00 in Los Angeles is already Monday in UTC; Monday 08:00 in Tokyo is still Sunday.
+    assert.equal(done('America/Los_Angeles', '2026-12-21T01:00:00Z', '2026-12-22T20:00:00Z'), false);
+    assert.equal(done('Asia/Tokyo', '2026-12-20T23:00:00Z', '2026-12-22T03:00:00Z'), true);
+  } finally {
+    if (zone === undefined) delete process.env.TZ; else process.env.TZ = zone;
+  }
+});

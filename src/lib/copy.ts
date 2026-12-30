@@ -10,6 +10,8 @@ export const FORECAST_ERRORS: Record<ForecastError, string> = {
   'no-sets': `No working sets logged for this exercise yet. Log a max-effort set in ${PROVIDER} first.`,
 };
 
+export const STORAGE_ERROR = 'Couldn’t save in this browser, its storage may be full. Remove a goal or use one of our photos, then try again.';
+
 export type Tone = 'good' | 'warn' | 'bad';
 
 /** `label` while a goal is being set, `status` once it's tracked. */
@@ -39,7 +41,7 @@ export function chartHeadline(goal: GoalInput, r: Forecast): string {
 /** Why a goal needs a decision, in a few words. */
 export function decisionText(goal: GoalInput, r: Forecast): string {
   if (r.verdict === 'missed') return `Date passed at ${fmt(r.current, goal.metric)} of ${fmt(goal.target, goal.metric)}`;
-  if (r.verdict === 'stalled') return 'No progress in 8 weeks';
+  if (r.verdict === 'stalled') return 'No recent progress';
   return `Heading for ${fmt(r.projected, goal.metric)}, not ${fmt(goal.target, goal.metric)}`;
 }
 
@@ -50,7 +52,7 @@ export function noteText(n: Note): string {
     case 'long-break':
       return `Your last session was ${n.days} days ago. Expect to be a bit below your old best when you restart.`;
     case 'flat':
-      return `Your best has been flat or dropping over the last ${n.trendWeeks} weeks. Change something (more frequency, a new rep scheme) before expecting progress.`;
+      return 'Your best has been flat or dropping lately. Change something (more frequency, a new rep scheme) before expecting progress.';
   }
 }
 
