@@ -1,5 +1,7 @@
-import { ESTIMATE_REASONS, estimateText } from '../../../lib/copy.ts';
+import { BEST_HINTS, ESTIMATE_REASONS, estimateText } from '../../../lib/copy.ts';
+import { METRICS } from '../../forecast/index.ts';
 import { fmt, niceDate } from '../../../lib/format.ts';
+import { MAX_BEST } from '../model/goals.ts';
 import { useGoalDialog, type GoalDialogOptions } from '../hooks/useGoalDialog.ts';
 import { PROVIDER } from '../../../../shared/provider.ts';
 import { Button } from '../../../components/ui/button.tsx';
@@ -11,8 +13,8 @@ import VerdictBox from './VerdictBox.tsx';
 
 /** Set a goal, see at once whether it's realistic, save it. */
 export default function GoalDialog({ open: { prefill, editing }, account, goals, onSave, onClose }: GoalDialogOptions) {
-  const { draft, setDraft, bodyweight, suggestion, replaced, save, forecast } = useGoalDialog({ open: { prefill, editing }, account, goals, onSave, onClose });
-  const { problem, estimate, usesBodyweight, needsBodyweight, result, error, loading } = forecast;
+  const { draft, setDraft, best, bodyweight, suggestion, replaced, save, forecast } = useGoalDialog({ open: { prefill, editing }, account, goals, onSave, onClose });
+  const { problem, estimate, usesBodyweight, needsBodyweight, asksLevel, result, error, loading } = forecast;
 
   return (
     <Dialog open onOpenChange={(open) => !open && onClose()}>
@@ -37,9 +39,17 @@ export default function GoalDialog({ open: { prefill, editing }, account, goals,
               </span>
             </label>
           )}
+          {asksLevel && (
+            <label className="grid gap-2 text-sm font-medium">
+              Your best right now ({METRICS[draft.metric].unit})
+              <Input type="number" inputMode="decimal" min={draft.metric === 'reps' ? 0 : 1} max={MAX_BEST} step={draft.metric === 'reps' ? 1 : 'any'} required
+                value={best} onChange={(e) => setDraft({ ...draft, best: e.target.value })} />
+              <span className="font-normal text-muted-foreground">{problem && `${ESTIMATE_REASONS[problem]} `}{BEST_HINTS[draft.metric]}</span>
+            </label>
+          )}
           {suggestion && (
             <p className="text-sm text-muted-foreground">
-              {estimate ? <>{problem && problem !== 'no-history' && `${ESTIMATE_REASONS[problem]} `}{estimateText(estimate, draft.metric)}{usesBodyweight && bodyweight.synced !== null && ` Uses your body weight in ${PROVIDER}, ${bodyweight.synced} kg.`}</> : <>You’re at about {fmt(suggestion.current, draft.metric)} now.</>}{' '}
+              {estimate ? <>{problem && problem !== 'no-history' && !asksLevel && `${ESTIMATE_REASONS[problem]} `}{estimateText(estimate, draft.metric)}{usesBodyweight && bodyweight.synced !== null && ` Uses your body weight in ${PROVIDER}, ${bodyweight.synced} kg.`}</> : <>You’re at about {fmt(suggestion.current, draft.metric)} now.</>}{' '}
               {String(suggestion.target) !== draft.target && (
                 <button type="button" className="font-medium text-foreground underline underline-offset-4" onClick={() => setDraft({ ...draft, target: String(suggestion.target) })}>
                   Try {fmt(suggestion.target, draft.metric)}

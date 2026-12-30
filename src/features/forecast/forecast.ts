@@ -2,7 +2,7 @@
 // 1. One number per session, best per week (history.ts).
 // 2. The level now, and a rate per week from a straight trend through the last 8 weeks (level.ts);
 //    with under 3 weeks of data, a typical rate for the measure (metrics.ts), at low confidence.
-//    With no history at all, level and rate come from a related exercise, if given (estimate.ts).
+//    With no history at all, level and rate come from a related exercise or the user's own number, if given (estimate.ts).
 // 3. The rate is projected to the deadline with progress slowing over time (gainCurve).
 // 4. The verdict compares that projection with the target.
 import type { HistorySet } from '../../../shared/api.ts';
@@ -45,7 +45,7 @@ export function forecast(sets: HistorySet[], goal: GoalInput, now = Date.now()):
   const path = pathFor(current, goal, now);
 
   const notes: Note[] = [];
-  if (estimate && problem) notes.push({ kind: 'estimated', from: estimate.from, problem });
+  if (estimate && problem) notes.push({ kind: 'estimated', from: estimate.from, ...(estimate.typed ? { typed: true } : {}), problem });
   else if (confidence === 'low') notes.push({ kind: 'little-data', weeks: recentWeeks, trendWeeks: TREND_WEEKS });
   const relatedDays = estimate?.lastDone ? daysSince(estimate.lastDone, now) : 0;
   if (estimate && relatedDays > LONG_BREAK_DAYS) notes.push({ kind: 'long-break', days: relatedDays, exercise: estimate.from });

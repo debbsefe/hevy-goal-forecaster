@@ -17,18 +17,29 @@ export const ESTIMATE_REASONS: Record<ForecastError, string> = {
   'no-sets': 'You have no working sets for this exercise yet.',
 };
 
+/** What to type for "your best right now". */
+export const BEST_HINTS: Record<Metric, string> = {
+  reps: 'How many could you do in one set? A guess is fine, and so is 0.',
+  e1rm: 'What’s the most you could lift once? A guess is fine.',
+};
+
 /** For an estimate at or over the target. */
 export const PROBABLY_REACHED = 'You can probably do this already. Log a set to find out, or aim higher.';
 
 /** The exercise an estimate comes from, with its date if that was a while ago. */
-const estimateSource = ({ from, lastDone }: Estimate) =>
+const estimateSource = ({ from = '', lastDone }: Estimate) =>
   lastDone && daysSince(lastDone) > LONG_BREAK_DAYS ? `${from} (last done ${niceDate(lastDone)})` : from;
 
 /** Where the level comes from while a goal is being set. */
 export const estimateText = (estimate: Estimate, metric: Metric) =>
-  metric === 'reps' && shownLevel(estimate.level, metric) < 1
+  estimate.typed ? `Going by your number, at ${estimate.from ? `the pace of your ${estimate.from}` : 'a typical pace'}.`
+  : metric === 'reps' && shownLevel(estimate.level, metric) < 1
     ? `Going by your ${estimateSource(estimate)}, you’re not at your first rep yet.`
     : `Estimated from your ${estimateSource(estimate)}: about ${fmt(shownLevel(estimate.level, metric), metric)} now.`;
+
+/** Where the level of a saved goal comes from. */
+export const levelSource = ({ estimate }: Forecast) =>
+  !estimate ? 'Best of your last 2 weeks of training' : estimate.typed ? 'The number you gave' : `Estimated from your ${estimate.from}`;
 
 export const STORAGE_ERROR = 'Couldn’t save in this browser, its storage may be full. Remove a goal or use one of our photos, then try again.';
 
@@ -73,6 +84,7 @@ export function decisionText(goal: GoalInput, r: Forecast): string {
 export function noteText(n: Note): string {
   switch (n.kind) {
     case 'estimated':
+      if (n.typed) return `${ESTIMATE_REASONS[n.problem]} This goes by the number you gave and ${n.from ? `the pace of your ${n.from}` : 'a typical pace'}, until your first set that counts.`;
       return `${ESTIMATE_REASONS[n.problem]} Your level and pace are estimated from your ${n.from}, until your first set that counts.`;
     case 'little-data':
       return `Only ${n.weeks} week(s) of data in the last ${n.trendWeeks} weeks, so this uses a typical rate for someone at your level, not your own trend.`;
@@ -107,7 +119,7 @@ const PACE = {
   typical: { at: 'At a typical pace', is: 'A typical pace is' },
   own: { at: 'At your pace', is: 'Your pace is' },
 };
-const paceWords = (r: Forecast) => PACE[r.estimate ? 'estimated' : r.confidence === 'low' ? 'typical' : 'own'];
+const paceWords = (r: Forecast) => PACE[r.estimate?.from ? 'estimated' : r.confidence === 'low' ? 'typical' : 'own'];
 export const atPace = (r: Forecast) => paceWords(r).at;
 export const paceOwner = (r: Forecast) => paceWords(r).is;
 
@@ -122,4 +134,4 @@ export const METHOD =
   'Each session counts as one number: your best working set. Your best week by week over the last 8 weeks gives your ' +
   'pace, and the forecast carries it forward with progress slowing over time (about two thirds of the straight-line ' +
   'gain after 6 months). With under 3 weeks of data it uses a typical pace instead, and says so. For an exercise you have never logged, it ' +
-  'estimates your level and pace from a related one you have.';
+  'estimates your level and pace from a related one you have, or asks for your best right now.';
