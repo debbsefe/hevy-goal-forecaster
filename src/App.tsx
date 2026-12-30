@@ -1,9 +1,8 @@
 import { useState } from 'react';
 import { useAccount } from './hooks/useAccount.ts';
-import Account from './components/Account.tsx';
 import Connect from './components/Connect.tsx';
-import GoalPage from './pages/GoalPage.tsx';
-import { PROVIDER } from '../shared/provider.ts';
+import Notice from './components/Notice.tsx';
+import SignedIn from './pages/SignedIn.tsx';
 
 // After the OAuth round trip the server sends us back with ?auth=denied|expired|failed. Read it once, tidy the URL.
 function takeAuthResult() {
@@ -16,26 +15,12 @@ export default function App() {
   const [authResult] = useState(takeAuthResult);
   const account = useAccount();
 
+  // Only once we know who it is: saved goals are kept per account.
+  if (account.status && !account.signedOut) return <SignedIn key={account.owner} account={account} />;
+  if (account.signedOut) return <Connect authResult={authResult} error={account.error} />;
   return (
-    <>
-      <header>
-        <div>
-          <h1>Goal forecaster</h1>
-          <p>Set a number and a date. Your {PROVIDER} history says whether you'll make it.</p>
-        </div>
-        <Account status={account.status} failed={account.failed} />
-      </header>
-
-      <main>
-        {account.signedOut ? (
-          <>
-            <Connect authResult={authResult} />
-            {account.error && <p className="error">{account.error}</p>}
-          </>
-        ) : (
-          <GoalPage account={account} />
-        )}
-      </main>
-    </>
+    <main className="mx-auto max-w-md p-6 pt-24 text-center">
+      {account.error ? <Notice tone="bad">{account.error}</Notice> : <p className="text-muted-foreground">Connecting…</p>}
+    </main>
   );
 }

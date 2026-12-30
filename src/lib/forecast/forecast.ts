@@ -8,9 +8,9 @@ import type { HistorySet } from '../../../shared/api.ts';
 import { DAY, deadlineEnd, localDate, WEEK } from './dates.ts';
 import { sessionValues, weeklyBests } from './history.ts';
 import { METRICS } from './metrics.ts';
-import { checkpoints, tracking } from './plan.ts';
+import { checkpoints, pathFor, tracking, weekTarget } from './plan.ts';
 import { gainCurve, linearFit, TREND_WEEKS } from './trend.ts';
-import type { Confidence, Forecast, ForecastError, GoalInput, Note, Point, Verdict } from './types.ts';
+import type { Confidence, Forecast, ForecastError, GoalInput, LastSession, Metric, Note, Point, Verdict } from './types.ts';
 
 /** Share of the gap the projection must cover for "stretch" rather than "unlikely". */
 const STRETCH_SHARE = 0.7;
@@ -18,12 +18,9 @@ const STRETCH_SHARE = 0.7;
 export function forecast(sets: HistorySet[], goal: GoalInput, now = Date.now()): Forecast | { error: ForecastError } {
   const { metric, target } = goal;
   const rules = METRICS[metric];
-  if (!sets.length) return { error: 'no-history' };
+  const problem = historyProblem(sets, metric);
+  if (problem) return { error: problem };
   const sessions = sessionValues(sets, metric);
-  if (!sessions.length) {
-    const hasWorkingSets = sets.some((s) => s.set_type !== 'warmup' && s.reps);
-    return { error: metric === 'e1rm' && hasWorkingSets ? 'no-weighted-sets' : 'no-sets' };
-  }
 
   const last = sessions[sessions.length - 1];
   const daysSinceLast = Math.floor((now - last.t) / DAY);
@@ -37,30 +34,59 @@ export function forecast(sets: HistorySet[], goal: GoalInput, now = Date.now()):
 
   const weeksLeft = Math.max(0, (deadlineEnd(goal.deadline) - now) / WEEK);
   const projected = current + Math.max(0, rate) * gainCurve(weeksLeft);
-  const neededPerWeek = weeksLeft > 0 ? (target - current) / weeksLeft : Infinity;
+  const neededRate = weeksLeft > 0 ? Math.max(0, target - current) / gainCurve(weeksLeft) : Infinity;
   const eta = weeksToReach(current, target, rate);
+
+  const reachedOn = goal.reachedOn ?? firstReached(sessions, current, goal);
+  const path = pathFor(current, goal, now);
 
   const notes: Note[] = [];
   if (confidence === 'low') notes.push({ kind: 'little-data', weeks: recent.length, trendWeeks: TREND_WEEKS });
   if (daysSinceLast > 21) notes.push({ kind: 'long-break', days: daysSinceLast });
-  if (rate <= 0 && confidence !== 'low') notes.push({ kind: 'flat', trendWeeks: TREND_WEEKS });
+  if (rate <= 0 && confidence !== 'low') notes.push({ kind: 'flat' });
 
   return {
     metric, target, current: rules.round(current), currentRaw: current,
-    rate, confidence, weeksLeft, neededPerWeek,
-    projected: rules.round(projected),
-    verdict: verdictFor({ current, target, projected, rate, weeksLeft }),
+    rate, confidence, weeksLeft, neededRate, reachedOn,
+    projected: rules.round(projected), projectedRaw: projected,
+    verdict: reachedOn ? 'achieved' : verdictFor({ current, target, projected, rate, weeksLeft }),
     etaDate: eta != null ? localDate(now + eta * WEEK) : null,
     sessions, weekly, fit, daysSinceLast, notes,
-    checkpoints: checkpoints(current, goal, now),
+    checkpoints: reachedOn ? [] : checkpoints(path, metric, now),
+    thisWeek: reachedOn ? null : weekTarget(path, metric, sessions, now),
     tracking: tracking(current, goal, now),
+    lastSession: compareLast(sessions),
+    recentSessions: sessions.filter((s) => s.t > now - 4 * WEEK).length,
   };
+}
+
+/** Why this history can't be forecast, whatever the target; null if it can. */
+export function historyProblem(sets: HistorySet[], metric: Metric): ForecastError | null {
+  if (!sets.length) return 'no-history';
+  if (sessionValues(sets, metric).length) return null;
+  const hasWorkingSets = sets.some((s) => s.set_type !== 'warmup' && s.reps);
+  return metric === 'e1rm' && hasWorkingSets ? 'no-weighted-sets' : 'no-sets';
 }
 
 /** Current level: the best session in the 14 days up to the latest one. */
 function currentLevel(sessions: Point[]) {
   const last = sessions[sessions.length - 1];
   return Math.max(...sessions.filter((s) => s.t >= last.t - 14 * DAY).map((s) => s.value));
+}
+
+/** For a saved goal: the day the target was first hit since it was set. */
+function firstReached(sessions: Point[], current: number, goal: GoalInput): string | null {
+  if (!goal.createdAt) return null;
+  const since = localDate(goal.createdAt);
+  const hit = sessions.find((s) => localDate(s.t) >= since && s.value >= goal.target);
+  if (hit) return localDate(hit.t);
+  return current >= goal.target ? since : null; // already there when it was set
+}
+
+function compareLast(sessions: Point[]): LastSession {
+  const last = sessions[sessions.length - 1];
+  const before = sessions.slice(0, -1);
+  return { date: localDate(last.t), value: last.value, change: before.length ? last.value - currentLevel(before) : null };
 }
 
 function verdictFor({ current, target, projected, rate, weeksLeft }: {
